@@ -58,7 +58,12 @@ class PolicyDocService {
   }
 
   /** POST /api/PolicyDoc/{policyNo}/doc — save DOCX */
-  async saveDoc(policyNo: string, wordDocumentBase64: string, optionType = 'POLICY_DOC'): Promise<void> {
+  async saveDoc(
+    policyNo: string,
+    htmlContent: string,
+    wordDocumentBase64?: string | null,
+    optionType = 'POLICY_DOC'
+  ): Promise<void> {
     const url = `${API_BASE}/${encodeURIComponent(policyNo)}/doc`;
 
     let submittedBy = 'Unknown';
@@ -73,7 +78,8 @@ class PolicyDocService {
     const body = {
       policyNo,
       endorsementNo: policyNo, // As requested
-      wordDocumentBase64,
+      htmlContent,
+      wordDocumentBase64: wordDocumentBase64 || null,
       optionType,
       submittedBy,
     };
@@ -110,17 +116,43 @@ class PolicyDocService {
   }
 
   /** GET /api/PolicyDoc/docs/{id}/edit — get html for editing */
-  async getDocForEdit(id: number): Promise<{ htmlContent: string }> {
+  async getDocForEdit(id: number): Promise<PolicyDocDetail> {
     const url = `${API_BASE}/docs/${id}/edit`;
     const response = await fetch(url, { headers: getAuthHeaders() });
     if (!response.ok) throw new Error(`Failed to get doc for edit ${id}: ${response.status}`);
-    // Assume it might return a wrapped object or raw text. Using text first, then try parse.
-    const text = await response.text();
+    return await response.json();
+  }
+
+  /** POST /api/PolicyDoc/docs/{id}/update-html — update HTML of a saved document */
+  async updateDocHtml(id: number, htmlContent: string): Promise<void> {
+    const url = `${API_BASE}/docs/${id}/update-html`;
+
+    let modifiedBy = 'SYSTEM';
     try {
-      const json = JSON.parse(text);
-      return json; // Assuming { htmlContent: "..." }
-    } catch {
-      return { htmlContent: text };
+      const raw = localStorage.getItem('user') || localStorage.getItem('userInfo') || localStorage.getItem('currentUser');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        modifiedBy = parsed.username ?? parsed.userName ?? parsed.email ?? parsed.name ?? modifiedBy;
+      }
+    } catch { /* ignore */ }
+
+    const body = {
+      htmlContent,
+      modifiedBy,
+    };
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`Failed to update document: ${response.status} ${errText}`);
+    }
+    const data = await response.json();
+    if (data && !data.success && data.message) {
+      throw new Error(data.message);
     }
   }
 
