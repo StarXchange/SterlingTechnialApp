@@ -1,0 +1,347 @@
+﻿GIBSCORE/
+├── src
+│   ├── utils
+│   │   ├── ui-utilities.ts
+│   │   ├── quotationCalculations.ts
+│   │   ├── minor-utils.ts
+│   │   ├── images.tsx
+│   │   ├── encrypt-utils.ts
+│   │   ├── constants.ts
+│   │   ├── class-names.ts
+│   │   ├── check-token.ts
+│   │   └── api-call.ts
+│   ├── types
+│   │   ├── user.ts
+│   │   ├── underwriting.ts
+│   │   ├── sub-risk-smis.ts
+│   │   ├── subRiskSection.ts
+│   │   ├── role.ts
+│   │   ├── risk.ts
+│   │   ├── regions.ts
+│   │   ├── region.ts
+│   │   ├── quotation.ts
+│   │   ├── product.ts
+│   │   ├── policy.ts
+│   │   ├── permission.ts
+│   │   ├── partyType.ts
+│   │   ├── motor-quotation.ts
+│   │   ├── marketing-staff.ts
+│   │   ├── marketing-channels.ts
+│   │   ├── customer.ts
+│   │   ├── clause.ts
+│   │   ├── branches.ts
+│   │   └── agent.ts
+│   ├── styles
+│   │   ├── SearchBar.css
+│   │   ├── global.css
+│   │   └── ConfirmationModal.css
+│   ├── services
+│   │   └── permissionsService.ts
+│   ├── pages
+│   │   ├── underwriting
+│   │   │   └── underwriting-page.underwritings.tsx
+│   │   ├── quotation
+│   │   │   └── quotation-page.quotations.tsx
+│   │   ├── csu
+│   │   │   ├── csu-page.tickets.tsx
+│   │   │   ├── csu-page.party.tsx
+│   │   │   ├── csu-page.messaging.tsx
+│   │   │   ├── csu-page.enquiries.tsx
+│   │   │   └── csu-page.customers.tsx
+│   │   ├── admin
+│   │   │   ├── AdminSecurity.css
+│   │   │   ├── AdminProducts.css
+│   │   │   ├── admin-page.Settings.tsx
+│   │   │   ├── admin-page.Security.tsx
+│   │   │   ├── admin-page.Products.tsx
+│   │   │   ├── admin-page.Features.tsx
+│   │   │   ├── admin-page.Dashboard.tsx
+│   │   │   ├── admin-page.Company.tsx
+│   │   │   └── AdminDashboard.css
+│   │   ├── Underwritings.tsx
+│   │   ├── Quotations.tsx
+│   │   ├── LoginPage.tsx
+│   │   ├── Home.tsx
+│   │   ├── Dashboard.tsx
+│   │   ├── CSU.tsx
+│   │   ├── Company.tsx
+│   │   ├── Company.css
+│   │   └── Admin.tsx
+│   ├── hooks
+│   │   ├── use-user.tsx
+│   │   ├── use-proposal-pdf.tsx
+│   │   ├── use-mobile.tsx
+│   │   ├── use-auth.tsx
+│   │   └── use-apps.tsx
+│   ├── features
+│   │   ├── reducers
+│   │   │   ├── underwriteReducers
+│   │   │   │   └── underwritingSlice.ts
+│   │   │   ├── uiReducers
+│   │   │   │   └── uiSlice.tsx
+│   │   │   ├── quoteReducers
+│   │   │   │   ├── quotationSlice.ts
+│   │   │   │   ├── motorQuotationSlice.ts
+│   │   │   │   └── clauseSlice.ts
+│   │   │   ├── productReducers
+│   │   │   │   ├── subRiskSMISlice.tsx
+│   │   │   │   ├── subRiskSectionSlice.ts
+│   │   │   │   ├── regionSlice.tsx
+│   │   │   │   └── productSlice.tsx
+│   │   │   ├── csuReducers
+│   │   │   │   ├── policySlice.ts
+│   │   │   │   ├── customerSlice.ts
+│   │   │   │   └── agentSlice.ts
+│   │   │   ├── companyReducers
+│   │   │   │   ├── regionSlice.tsx
+│   │   │   │   ├── marketingStaffSlice.tsx
+│   │   │   │   ├── marketingChannelSlice.tsx
+│   │   │   │   ├── companySlice.tsx
+│   │   │   │   └── branchSlice.tsx
+│   │   │   ├── authReducers
+│   │   │   │   └── authSlice.tsx
+│   │   │   └── adminReducers
+│   │   │       ├── userSlice.ts
+│   │   │       ├── roleSlice.tsx
+│   │   │       ├── riskSlice.ts
+│   │   │       ├── permissionSlice.ts
+│   │   │       └── partyTypeSlice.ts
+│   │   └── store.tsx
+│   ├── context
+│   │   └── AuthErrorContext.tsx
+│   ├── components
+│   │   ├── underwritings
+│   │   │   ├── underwriting
+│   │   │   │   ├── Underwriting.tsx
+│   │   │   │   ├── Underwriting.css
+│   │   │   │   ├── PolicyCalculator.tsx
+│   │   │   │   ├── PolicyCalculator.css
+│   │   │   │   ├── PolicyCalculationsList.tsx
+│   │   │   │   ├── PolicyCalculationsList.css
+│   │   │   │   ├── EditPolicy.tsx
+│   │   │   │   ├── EditPolicy.css
+│   │   │   │   ├── CreatePolicy.tsx
+│   │   │   │   └── CreatePolicy.css
+│   │   │   ├── Modals
+│   │   │   │   └── AddPolicySectionModal.tsx
+│   │   │   └── underwritings.sidebar.tsx
+│   │   ├── ui
+│   │   │   ├── use-toast.ts
+│   │   │   ├── use-mobile.tsx
+│   │   │   ├── tooltip.tsx
+│   │   │   ├── toggle-group.tsx
+│   │   │   ├── toggle.tsx
+│   │   │   ├── toaster.tsx
+│   │   │   ├── toast.tsx
+│   │   │   ├── textarea.tsx
+│   │   │   ├── tabs.tsx
+│   │   │   ├── table.tsx
+│   │   │   ├── switch.tsx
+│   │   │   ├── styles.tsx
+│   │   │   ├── sonner.tsx
+│   │   │   ├── slider.tsx
+│   │   │   ├── skeleton.tsx
+│   │   │   ├── sidebar.tsx
+│   │   │   ├── sheet.tsx
+│   │   │   ├── separator.tsx
+│   │   │   ├── Select.tsx
+│   │   │   ├── Select.css
+│   │   │   ├── scroll-area.tsx
+│   │   │   ├── resizable.tsx
+│   │   │   ├── radio-group.tsx
+│   │   │   ├── progress.tsx
+│   │   │   ├── popover.tsx
+│   │   │   ├── pagination.tsx
+│   │   │   ├── new-select.tsx
+│   │   │   ├── new-input.tsx
+│   │   │   ├── new-button.tsx
+│   │   │   ├── navigation-menu.tsx
+│   │   │   ├── Modal.tsx
+│   │   │   ├── Modal.css
+│   │   │   ├── menubar.tsx
+│   │   │   ├── loader.tsx
+│   │   │   ├── label.tsx
+│   │   │   ├── input-otp.tsx
+│   │   │   ├── Input.tsx
+│   │   │   ├── Input.css
+│   │   │   ├── info-item.tsx
+│   │   │   ├── hover-card.tsx
+│   │   │   ├── FormField.tsx
+│   │   │   ├── FormField.css
+│   │   │   ├── form.tsx
+│   │   │   ├── dropdown-menu.tsx
+│   │   │   ├── dropdown.tsx
+│   │   │   ├── drawer.tsx
+│   │   │   ├── dialog.tsx
+│   │   │   ├── context-menu.tsx
+│   │   │   ├── command.tsx
+│   │   │   ├── collapsible.tsx
+│   │   │   ├── checkbox.tsx
+│   │   │   ├── chart.tsx
+│   │   │   ├── carousel.tsx
+│   │   │   ├── card.tsx
+│   │   │   ├── calendar.tsx
+│   │   │   ├── Button.tsx
+│   │   │   ├── Button.css
+│   │   │   ├── breadcrumb.tsx
+│   │   │   ├── badge.tsx
+│   │   │   ├── avatar.tsx
+│   │   │   ├── aspect-ratio.tsx
+│   │   │   ├── alert-dialog.tsx
+│   │   │   ├── alert.tsx
+│   │   │   └── accordion.tsx
+│   │   ├── quotations
+│   │   │   ├── quotes
+│   │   │   │   ├── StepDetails.tsx
+│   │   │   │   ├── QuoteCreator.tsx
+│   │   │   │   ├── QuoteCreator.css
+│   │   │   │   ├── quotations.quotes.tsx
+│   │   │   │   ├── Quotations.css
+│   │   │   │   ├── MotorQuoteCreator.tsx
+│   │   │   │   ├── motor-quote-creator.css
+│   │   │   │   ├── EditProposal.tsx
+│   │   │   │   ├── EditProposal.css
+│   │   │   │   ├── CreateProposal.tsx
+│   │   │   │   ├── CreateProposal.css
+│   │   │   │   ├── ClauseManager.tsx
+│   │   │   │   └── ClauseManager.css
+│   │   │   └── quotations.sidebar.tsx
+│   │   ├── Modals
+│   │   │   ├── EditProductModal.tsx
+│   │   │   ├── CustomErrorComponent.tsx
+│   │   │   ├── CreateUserModal.tsx
+│   │   │   ├── CreateSignatureModal.tsx
+│   │   │   ├── CreateRoleModal.tsx
+│   │   │   ├── CreateRegionModal.tsx
+│   │   │   ├── CreateProductModal.tsx
+│   │   │   ├── CreatePermissionModal.tsx
+│   │   │   ├── CreateMidRiskModal.tsx
+│   │   │   ├── CreateGroupModal.tsx
+│   │   │   ├── CreateBranchModal.tsx
+│   │   │   ├── ConfirmationModal.tsx
+│   │   │   ├── AuthErrorProvider.tsx
+│   │   │   ├── AddVehicleModal.tsx
+│   │   │   ├── AddVehicleModal.css
+│   │   │   ├── AddSectionModal.tsx
+│   │   │   ├── AddSectionModal.css
+│   │   │   ├── AddPolicySectionModal.tsx
+│   │   │   └── AddPolicySectionModal.css
+│   │   ├── Layout
+│   │   │   ├── Layout.tsx
+│   │   │   ├── Layout.css
+│   │   │   ├── Header.tsx
+│   │   │   └── Header.css
+│   │   ├── csu
+│   │   │   ├── partner
+│   │   │   │   ├── SecurityAgents.css
+│   │   │   │   └── agents.agents.tsx
+│   │   │   ├── enquiries
+│   │   │   │   ├── EnquiriesPolicies.css
+│   │   │   │   ├── enquiries.vehicles.tsx
+│   │   │   │   ├── enquiries.policies.tsx
+│   │   │   │   ├── enquiries.naicom.tsx
+│   │   │   │   ├── enquiries.marines.tsx
+│   │   │   │   └── enquiries.claims.tsx
+│   │   │   ├── customers
+│   │   │   │   ├── SecurityCustomers.css
+│   │   │   │   └── customers.customers.tsx
+│   │   │   └── csu.sidebar.tsx
+│   │   ├── admin
+│   │   │   ├── security-page
+│   │   │   │   ├── SecurityUsers.css
+│   │   │   │   ├── SecurityPermissions.css
+│   │   │   │   ├── security.users.tsx
+│   │   │   │   ├── security.signatures.tsx
+│   │   │   │   ├── security.roles.tsx
+│   │   │   │   ├── security.permissions.tsx
+│   │   │   │   ├── security.online-users.tsx
+│   │   │   │   ├── security.groups.tsx
+│   │   │   │   └── security.audit-logs.tsx
+│   │   │   ├── product-page
+│   │   │   │   ├── sub-risk-smi
+│   │   │   │   │   ├── sub-risk-smi-table.tsx
+│   │   │   │   │   ├── sub-risk-smi-form.tsx
+│   │   │   │   │   └── sub-risk-smi-filters.tsx
+│   │   │   │   ├── party
+│   │   │   │   │   ├── SecurityPartyTypes.css
+│   │   │   │   │   └── party.types.tsx
+│   │   │   │   ├── ProductsSubRiskSections.css
+│   │   │   │   ├── ProductsRisks.css
+│   │   │   │   ├── products.subRiskSections.tsx
+│   │   │   │   ├── products.risks.tsx
+│   │   │   │   ├── product.sub-risk-smis.tsx
+│   │   │   │   └── product.sub-risk.tsx
+│   │   │   ├── company-page
+│   │   │   │   ├── marketing-staff
+│   │   │   │   │   ├── edit-marketing-staff-dialog.tsx
+│   │   │   │   │   ├── delete-marketing-staff-dialog.tsx
+│   │   │   │   │   └── create-marketing-staff-dialog.tsx
+│   │   │   │   ├── marketing-channels
+│   │   │   │   │   ├── marketing-channel-table.tsx
+│   │   │   │   │   ├── edit-channel-dialog.tsx
+│   │   │   │   │   ├── delete-channel.dialog.tsx
+│   │   │   │   │   └── create-channel-dialog.tsx
+│   │   │   │   ├── marketing-chanels
+│   │   │   │   │   ├── marketing-channel-table.tsx
+│   │   │   │   │   ├── edit-channel-dialog.tsx
+│   │   │   │   │   ├── delete-channel-dialog.tsx
+│   │   │   │   │   └── create-channel-dialog.tsx
+│   │   │   │   ├── branches
+│   │   │   │   │   ├── edit-branch-dialog.tsx
+│   │   │   │   │   ├── delete-branch-dialog.tsx
+│   │   │   │   │   ├── create-branch-dialog.tsx
+│   │   │   │   │   ├── branch-table.tsx
+│   │   │   │   │   └── branch-filters.tsx
+│   │   │   │   ├── company.unit-groups.tsx
+│   │   │   │   ├── company.settings.tsx
+│   │   │   │   ├── company.regions.tsx
+│   │   │   │   ├── company.marketing-staff.tsx
+│   │   │   │   ├── company.marketing-channels.tsx
+│   │   │   │   ├── company.mail-group.tsx
+│   │   │   │   ├── company.business-sectors.tsx
+│   │   │   │   ├── company.branches.tsx
+│   │   │   │   └── company.auto-numbers.tsx
+│   │   │   └── admin.sidebar.tsx
+│   │   ├── SearchBar.tsx
+│   │   ├── EnquiriesPolicies.tsx
+│   │   ├── components.users.tsx
+│   │   ├── components.subRiskSections.tsx
+│   │   ├── components.sections.tsx
+│   │   ├── components.sections.css
+│   │   ├── components.roles.tsx
+│   │   ├── components.risks.tsx
+│   │   ├── components.region.tsx
+│   │   ├── components.quotes.tsx
+│   │   ├── components.quotes.css
+│   │   ├── components.proposals.tsx
+│   │   ├── components.proposals.css
+│   │   ├── components.policies.tsx
+│   │   ├── components.policies.css
+│   │   ├── components.permissions.tsx
+│   │   ├── components.partyTypes.tsx
+│   │   ├── components.partyTypes.css
+│   │   ├── components.customers.tsx
+│   │   ├── components.customers.css
+│   │   ├── components.agents.tsx
+│   │   └── components.agents.css
+│   ├── assets
+│   │   ├── landing_img.png
+│   │   └── dash_image.png
+│   ├── main.tsx
+│   └── App.tsx
+├── vite-env.d.ts
+├── vite.config.ts
+├── tsconfig.node.tsbuildinfo
+├── tsconfig.node.json
+├── tsconfig.json
+├── tsconfig.app.tsbuildinfo
+├── tsconfig.app.json
+├── README.md
+├── project-structure.txt
+├── package-lock.json
+├── package.json
+├── index.html
+├── dist.zip
+├── .hintrc
+└── .gitignore
+

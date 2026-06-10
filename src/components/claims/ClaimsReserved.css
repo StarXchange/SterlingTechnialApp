@@ -1,0 +1,226 @@
+/* ── Reserved List: Row Selection & Action Toolbar ───────────────── */
+
+/* Clickable rows */
+.crl-row {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+    user-select: none;
+}
+
+.crl-row:hover {
+    background-color: #eef2ff !important;
+    /* indigo-50 */
+}
+
+.crl-row--selected {
+    background-color: #e0e7ff !important;
+    /* indigo-100 */
+    outline: 2px solid #6366f1;
+    outline-offset: -2px;
+}
+
+.crl-row--selected td {
+    color: #1e1b4b !important;
+}
+
+/* ── Action Toolbar ──────────────────────────────────────────────── */
+.crl-action-bar {
+    /* fixed to bottom of viewport, inset from the sidebar */
+    position: fixed;
+    bottom: 10px;
+    left: 208px;
+    /* md:w-52 sidebar */
+    right: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #f8f8ff;
+    border-radius: 10px 10px 0 0;
+    padding: 10px 20px;
+    min-height: 52px;
+    box-shadow: 0 -4px 20px rgba(99, 102, 241, 0.15), 0 -1px 0 #e0e7ff;
+
+    /* hidden by default — slides up from below */
+    transform: translateY(100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.34, 1.2, 0.64, 1), opacity 0.2s ease;
+}
+
+/* Mobile: sidebar collapses to 60px (max-md:w-15) */
+@media (max-width: 767px) {
+    .crl-action-bar {
+        left: 60px;
+    }
+}
+
+.crl-action-bar--visible {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: all;
+}
+
+/* Left section: selected item info */
+.crl-action-bar__info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.crl-action-bar__label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #6366f1;
+    /* indigo-500 — readable on white */
+    white-space: nowrap;
+}
+
+.crl-action-bar__name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e1b4b;
+    /* dark indigo — readable on white */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 180px;
+}
+
+.crl-action-bar__ref {
+    font-size: 11px;
+    color: #4f46e5;
+    /* indigo-600 */
+    background: #e0e7ff;
+    /* indigo-100 chip */
+    padding: 2px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+/* Divider line */
+
+/* Middle: action buttons */
+.crl-action-bar__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.crl-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 13px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.15s ease, opacity 0.15s;
+    white-space: nowrap;
+}
+
+.crl-action-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+
+.crl-action-btn:active {
+    transform: scale(0.97);
+}
+
+.crl-action-btn--primary {
+    background: #4f46e5;
+    color: #fff;
+}
+
+.crl-action-btn--primary:hover {
+    background: #4338ca;
+}
+
+.crl-action-btn--success {
+    background: #059669;
+    color: #fff;
+}
+
+.crl-action-btn--success:hover {
+    background: #047857;
+}
+
+.crl-action-btn--warning {
+    background: #d97706;
+    color: #fff;
+}
+
+.crl-action-btn--warning:hover {
+    background: #b45309;
+}
+
+.crl-action-btn--indigo {
+    background: #7c3aed;
+    color: #fff;
+}
+
+.crl-action-btn--indigo:hover {
+    background: #6d28d9;
+}
+
+.crl-action-btn--neutral {
+    background: #f1f5f9;
+    /* slate-100 */
+    color: #374151;
+    /* gray-700 */
+    border: 1px solid #d1d5db;
+    /* gray-300 */
+}
+
+.crl-action-btn--neutral:hover {
+    background: #e2e8f0;
+}
+
+.crl-action-btn:disabled {
+    opacity: 0.45 !important;
+    cursor: not-allowed !important;
+    filter: grayscale(1);
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* Close/deselect button */
+.crl-action-bar__close {
+    margin-left: 20px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #e0e7ff;
+    background: #eef2ff;
+    /* indigo-50 */
+    color: #6366f1;
+    /* indigo-500 */
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.crl-action-bar__close:hover {
+    background: #e0e7ff;
+    color: #4338ca;
+}
+
+/* Empty/hint state */
+.crl-action-bar__hint {
+    font-size: 12px;
+    color: #9ca3af;
+    /* gray-400 — subtle on white */
+    font-style: italic;
+}

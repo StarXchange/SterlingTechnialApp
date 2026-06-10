@@ -1,0 +1,189 @@
+/* Google Fonts Import */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+:root {
+    --cn-primary: #4f46e5;
+    --cn-primary-hover: #4338ca;
+    --cn-secondary: #f3f4f6;
+    --cn-surface: #ffffff;
+    --cn-bg: #f9fafb;
+    --cn-text-primary: #111827;
+    --cn-text-secondary: #4b5563;
+    --cn-border: #e5e7eb;
+    --cn-success: #10b981;
+    --cn-warning: #f59e0b;
+    --cn-danger: #ef4444;
+    --cn-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    --cn-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    --cn-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    --cn-radius: 12px;
+}
+
+.cn-container {
+    padding: 24px;
+    max-width: 100%;
+    background-color: var(--cn-bg);
+    min-height: 100vh;
+    font-family: "Inter", sans-serif;
+    color: var(--cn-text-primary);
+}
+
+.cn-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 32px;
+}
+
+.cn-header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--cn-text-primary);
+    margin: 0;
+    letter-spacing: -0.025em;
+}
+
+.cn-new-btn {
+    background-color: var(--cn-primary);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 14px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: var(--cn-shadow-sm);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cn-new-btn:hover {
+    background-color: var(--cn-primary-hover);
+    box-shadow: var(--cn-shadow);
+    transform: translateY(-1px);
+}
+
+/* Filter / Controls */
+.cn-controls {
+    background: var(--cn-surface);
+    border-radius: var(--cn-radius);
+    box-shadow: var(--cn-shadow-sm);
+    border: 1px solid var(--cn-border);
+    margin-bottom: 32px;
+    overflow: hidden;
+}
+
+/* Table Container */
+.cn-table-container {
+    background: var(--cn-surface);
+    border-radius: var(--cn-radius);
+    box-shadow: var(--cn-shadow);
+    border: 1px solid var(--cn-border);
+    overflow: hidden;
+}
+
+.cn-table-container table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.cn-table-container thead {
+    background-color: #f9fafb;
+}
+
+.cn-table-container th {
+    padding: 12px 12px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--cn-text-secondary);
+    border-bottom: 1px solid var(--cn-border);
+}
+
+.cn-table-container td {
+    padding: 12px 12px;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--cn-border);
+    font-size: 13px;
+    color: var(--cn-text-primary);
+}
+
+.cn-table-container tr:last-child td {
+    border-bottom: none;
+}
+
+.cn-table-container tr:hover {
+    background-color: #f9fafb;
+}
+
+/* Status Badges */
+.cn-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+}
+
+.cn-status-pending {
+    background-color: #fffbeb;
+    color: #d97706;
+}
+
+.cn-status-calculated {
+    background-color: #eff6ff;
+    color: #2563eb;
+}
+
+.cn-status-converted {
+    background-color: #ecfdf5;
+    color: #059669;
+}
+
+/* Pagination */
+.cn-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-top: 1px solid var(--cn-border);
+    background: var(--cn-surface);
+    border-bottom-left-radius: var(--cn-radius);
+    border-bottom-right-radius: var(--cn-radius);
+}
+
+.cn-pagination-info {
+    font-size: 13px;
+    color: var(--cn-text-secondary);
+}
+
+/* Empty State */
+.cn-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 64px;
+    text-align: center;
+}
+
+.cn-empty p {
+    color: var(--cn-text-secondary);
+    margin-bottom: 16px;
+    font-size: 16px;
+}
+
+.cn-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 64px;
+    font-size: 16px;
+    color: var(--cn-text-secondary);
+}

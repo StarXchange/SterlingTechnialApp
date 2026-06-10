@@ -1,0 +1,7 @@
+//@ts-nocheck
+//@ts-nocheck
+const CSUTickets = () => {
+  return <div>CSUTickets</div>;
+};
+
+export default CSUTickets;

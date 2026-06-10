@@ -1,0 +1,61 @@
+/* ── Create Estimate page ────────────────────────────────────────── */
+
+.ce-page {
+    min-height: 100vh;
+    background-color: #f8fafc;
+    font-family: "Inter", sans-serif;
+}
+
+/* Constrain content to same width as CreateClaimsNotification */
+.ce-page .ccn-page-header,
+.ce-page .ccn-form,
+.ce-page .ce-form-actions {
+    max-width: 1100px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 32px;
+    padding-right: 32px;
+}
+
+/* Textarea field */
+.ce-textarea {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    color: #111827;
+    background: #ffffff;
+    resize: vertical;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    line-height: 1.5;
+}
+
+.ce-textarea:focus {
+    outline: none;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.ce-textarea::placeholder {
+    color: #9ca3af;
+}
+
+/* Form action row */
+.ce-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 20px 32px 40px;
+}
+
+/* Reported Amount section action row */
+.ce-reported-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #e5e7eb;
+}

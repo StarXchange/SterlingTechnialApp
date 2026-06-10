@@ -1,0 +1,437 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+.ccn-page {
+    padding: 28px 32px;
+    max-width: 1100px;
+    margin: 0 auto;
+    margin-bottom: 40px;
+    font-family: "Inter", sans-serif;
+    color: #111827;
+}
+
+.ccn-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 28px;
+}
+
+.ccn-page-header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 0 0 4px;
+    color: #111827;
+}
+
+.ccn-page-header p {
+    font-size: 13px;
+    color: #6b7280;
+    margin: 0;
+}
+
+/* Form */
+.ccn-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* Section card */
+.ccn-section {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 24px 28px 32px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    margin-bottom: 24px;
+}
+
+.ccn-section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e40af;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 0 0 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #dbeafe;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ccn-collapse-btn {
+    margin-left: auto;
+    background: none;
+    border: none;
+    padding: 0 2px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #93c5fd;
+    line-height: 1;
+    transition: color 0.15s;
+}
+
+.ccn-collapse-btn:hover {
+    color: #1e40af;
+}
+
+/* 4-column grid — single grid for all fields */
+.ccn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px 20px;
+    align-items: start;
+}
+
+/* Span helpers */
+.ccn-col-span-2 {
+    grid-column: span 2;
+}
+
+/* Full-width divider inside grid */
+.ccn-divider-cell {
+    grid-column: 1 / -1;
+    border-top: 2px dashed #9b9da0;
+    margin: 4px 0;
+}
+
+/* Single field */
+.ccn-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.ccn-field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+/* Auto / read-only */
+.ccn-auto-field {
+    background-color: #f3f4f6 !important;
+    color: #9ca3af !important;
+    cursor: not-allowed !important;
+    font-style: italic;
+}
+
+/* Number fields */
+input.ccn-number {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Actions */
+.ccn-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.ccn-submit-btn {
+    background-color: #4f46e5 !important;
+    color: #fff !important;
+    padding: 10px 28px !important;
+    font-weight: 600 !important;
+}
+
+.ccn-submit-btn:hover {
+    background-color: #4338ca !important;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+    .ccn-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .ccn-col-span-2 {
+        grid-column: span 1;
+    }
+}
+
+@media (max-width: 560px) {
+    .ccn-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .ccn-col-span-2 {
+        grid-column: span 1;
+    }
+
+    .ccn-page {
+        padding: 16px;
+    }
+}
+
+/* ── Sections Table ─────────────────────────────────── */
+
+.ccn-loading-badge {
+    margin-left: 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #6b7280;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.ccn-empty-note {
+    font-size: 13px;
+    color: #9ca3af;
+    margin: 0;
+    padding: 12px 0;
+}
+
+.ccn-table-wrap {
+    overflow-x: auto;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+}
+
+.ccn-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.ccn-table thead {
+    background: #f8fafc;
+}
+
+.ccn-table th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #6b7280;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+}
+
+.ccn-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #f3f4f6;
+    color: #374151;
+    vertical-align: middle;
+}
+
+.ccn-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.ccn-th-num,
+.ccn-td-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ccn-tr {
+    cursor: pointer;
+    transition: background 0.12s;
+}
+
+.ccn-tr:hover {
+    background: #f0f9ff;
+}
+
+.ccn-tr-selected {
+    background: #eff6ff !important;
+    outline: none;
+}
+
+.ccn-tr-selected td {
+    color: #1e40af;
+    font-weight: 500;
+}
+
+.ccn-table-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+/* ── Risk Details Panel ─────────────────────────────── */
+
+.ccn-risk-panel {
+    margin-top: 16px;
+    background: #f8fafc;
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+    padding: 20px 24px;
+}
+
+.ccn-risk-panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e40af;
+    margin: 0 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ccn-risk-panel-loc {
+    font-size: 11px;
+    font-weight: 500;
+    color: #6b7280;
+    background: #e0e7ff;
+    padding: 2px 8px;
+    border-radius: 99px;
+}
+
+.ccn-risk-panel-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px 20px;
+}
+
+.ccn-risk-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.ccn-risk-stat-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #9ca3af;
+}
+
+.ccn-risk-stat-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: #111827;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Span helper for 4-col grid */
+.ccn-col-span-4 {
+    grid-column: span 4;
+}
+
+/* ── Textarea ────────────────────────────────────────── */
+
+.ccn-textarea {
+    width: 100%;
+    min-height: 140px;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-family: "Inter", sans-serif;
+    font-size: 13px;
+    color: #111827;
+    line-height: 1.6;
+    resize: vertical;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    background: #fff;
+    box-sizing: border-box;
+}
+
+.ccn-textarea:focus {
+    outline: none;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+.ccn-textarea::placeholder {
+    color: #9ca3af;
+}
+
+/* Registered Amount — highlighted section */
+.ccn-section-highlight {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    border-left: 4px solid #f59e0b;
+}
+
+.ccn-section-highlight .ccn-section-title {
+    color: #92400e;
+    border-bottom-color: #fde68a;
+}
+
+.ccn-section-highlight .ccn-collapse-btn {
+    color: #fbbf24;
+}
+
+.ccn-section-highlight .ccn-collapse-btn:hover {
+    color: #92400e;
+}
+
+/* Empty state — pending data */
+.ccn-empty-pending {
+    color: #6b7280;
+    font-style: italic;
+    font-size: 13px;
+}
+
+/* ── Dropdown Table (ReactSelect custom labels) ─────── */
+.ccn-dt-row {
+    display: grid;
+    grid-template-columns: 2fr 1.2fr 1fr 1.2fr 1.2fr;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+}
+
+.ccn-dt-header {
+    font-weight: 700;
+    font-size: 10px;
+    text-transform: uppercase;
+    color: #6b7280;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+}
+
+.ccn-dt-cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ccn-dt-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Ensure ReactSelect menu is wide enough for the table */
+.react-select__menu {
+    min-width: 600px !important;
+    z-index: 100 !important;
+}
+
+/* Tabular display for the selected value */
+.react-select__single-value {
+    width: 100%;
+    margin-right: 30px;
+    /* Space for the dropdown arrow */
+    overflow: visible !important;
+}
+
+.react-select__single-value .ccn-dt-row {
+    font-size: 13px;
+    font-weight: 500;
+    color: #111827;
+}
+
+@media (max-width: 700px) {
+    .react-select__menu {
+        min-width: 100% !important;
+    }
+
+    .ccn-dt-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .ccn-dt-header {
+        display: none;
+    }
+}
