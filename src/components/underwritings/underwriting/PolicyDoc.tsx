@@ -180,7 +180,9 @@ const PolicyDoc = () => {
         return;
       }
 
-      if (res.wordDocumentBase64) {
+      if (res.htmlContent) {
+        setPreviewHtml(res.htmlContent);
+      } else if (res.wordDocumentBase64) {
         setDocBase64(res.wordDocumentBase64);
         await loadDocxFromBase64(res.wordDocumentBase64);
       }
@@ -204,10 +206,23 @@ const PolicyDoc = () => {
     return patchAndRebuild(docxContextRef.current, previewHtml);
   };
 
-  /* ── Download current working doc (patched) ── */
+  /* ── Download current working doc (patched or saved) ── */
   const handleDownloadWorkingDoc = async () => {
+    if (mode === 'saved_preview' && activeDocId) {
+      setDownloadingId(activeDocId);
+      try {
+        await policyDocService.downloadDoc(activeDocId, `Policy_${policyNo}_${activeDocId}.docx`);
+        showToast('Download started!', 'success');
+      } catch (e: any) {
+        showToast(e.message || 'Download failed', 'error');
+      } finally {
+        setDownloadingId(null);
+      }
+      return;
+    }
+
     if (!docxContextRef.current) {
-      showToast('No document loaded.', 'error');
+      showToast('Please save the document before downloading.', 'info');
       return;
     }
     try {
@@ -247,7 +262,7 @@ const PolicyDoc = () => {
     }
   };
 
-  /* ── Save doc (patch XML → POST base64) ── */
+  /* ── Save doc (POST HTML & base64 if present) ── */
   const handleSave = async () => {
     if (!policyNo) {
       showToast('Policy number missing.', 'error');
@@ -255,8 +270,7 @@ const PolicyDoc = () => {
     }
     setLoadingSave(true);
     try {
-      const finalBase64 = await buildPatchedDocx();
-      await policyDocService.saveDoc(policyNo, finalBase64);
+      await policyDocService.saveDoc(policyNo, previewHtml, docBase64 || null);
       showToast('Document saved successfully!', 'success');
       setMode('idle');
       setDocBase64('');
@@ -281,16 +295,34 @@ const PolicyDoc = () => {
     try {
       const editRes = await policyDocService.getDocForEdit(doc.id);
       setSelectedDoc(editRes);
+      if (editRes && editRes.htmlContent) {
+        setPreviewHtml(editRes.htmlContent);
+      }
       if (editRes && editRes.wordDocumentBase64) {
         setDocBase64(editRes.wordDocumentBase64);
-        await loadDocxFromBase64(editRes.wordDocumentBase64);
-      } else {
+      }
+      if (!editRes || (!editRes.htmlContent && !editRes.wordDocumentBase64)) {
         showToast('Document data is empty.', 'warning');
       }
     } catch (e: any) {
       showToast(e.message || 'Failed to load preview', 'error');
     } finally {
       setLoadingPreview(false);
+    }
+  };
+
+  /* ── Save changes to an existing document ── */
+  const handleUpdateSaved = async () => {
+    if (!activeDocId) return;
+    setLoadingSave(true);
+    try {
+      await policyDocService.updateDocHtml(activeDocId, previewHtml);
+      showToast('Document updated successfully!', 'success');
+      await fetchDocList();
+    } catch (e: any) {
+      showToast(e.message || 'Failed to update document', 'error');
+    } finally {
+      setLoadingSave(false);
     }
   };
 
@@ -353,12 +385,25 @@ const PolicyDoc = () => {
                 <button
                   className="pd-btn pd-btn-success"
                   onClick={handleSave}
-                  disabled={loadingSave || !docxContextRef.current}
+                  disabled={loadingSave || !previewHtml}
                 >
                   {loadingSave ? (
                     <><div className="pd-spinner" />Saving…</>
                   ) : (
                     <><Save size={14} />Save Document</>
+                  )}
+                </button>
+              )}
+              {mode === 'saved_preview' && !isReadOnly && (
+                <button
+                  className="pd-btn pd-btn-success"
+                  onClick={handleUpdateSaved}
+                  disabled={loadingSave || !previewHtml}
+                >
+                  {loadingSave ? (
+                    <><div className="pd-spinner" />Saving…</>
+                  ) : (
+                    <><Save size={14} />Save Changes</>
                   )}
                 </button>
               )}
@@ -447,9 +492,9 @@ const PolicyDoc = () => {
                     theme="snow"
                     value={previewHtml}
                     onChange={setPreviewHtml}
-                    readOnly={mode === 'saved_preview' || isReadOnly}
+                    readOnly={isReadOnly}
                     modules={{
-                      toolbar: mode === 'saved_preview' || isReadOnly ? false : [
+                      toolbar: isReadOnly ? false : [
                         [{ 'header': [1, 2, 3, 4, 5, 6, false] }],
                         ['bold', 'italic', 'underline', 'strike'],
                         [{ 'list': 'ordered' }, { 'list': 'bullet' }],
@@ -598,11 +643,25 @@ const PolicyDoc = () => {
                   className="pd-btn pd-btn-success"
                   style={{ width: '100%', justifyContent: 'space-between' }}
                   onClick={handleSave}
-                  disabled={loadingSave || !docxContextRef.current}
+                  disabled={loadingSave || !previewHtml}
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                     {loadingSave ? <div className="pd-spinner" /> : <Save size={14} />}
                     {loadingSave ? 'Saving…' : 'Save Document'}
+                  </span>
+                  <ChevronRight size={14} />
+                </button>
+              )}
+              {mode === 'saved_preview' && !isReadOnly && (
+                <button
+                  className="pd-btn pd-btn-success"
+                  style={{ width: '100%', justifyContent: 'space-between' }}
+                  onClick={handleUpdateSaved}
+                  disabled={loadingSave || !previewHtml}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    {loadingSave ? <div className="pd-spinner" /> : <Save size={14} />}
+                    {loadingSave ? 'Saving…' : 'Save Changes'}
                   </span>
                   <ChevronRight size={14} />
                 </button>
