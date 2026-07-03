@@ -3,7 +3,7 @@
 // @ts-nocheck
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { useDispatch } from "react-redux"
 import type { AppDispatch } from "../../features/store"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog"
@@ -18,7 +18,6 @@ import {
     applyLoadings,
     calculateFinalPremium,
 } from "../../features/reducers/quoteReducers/motorQuotationSlice"
-// import "./AddVehicleModal.css"
 
 interface AddVehicleModalProps {
     isOpen: boolean
@@ -30,6 +29,7 @@ interface AddVehicleModalProps {
 export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicleModalProps) => {
     const dispatch = useDispatch<AppDispatch>()
     const [calculatingStep, setCalculatingStep] = useState<string | null>(null)
+    const contentRef = useRef<HTMLDivElement>(null)
 
     const initialForm = (): MotorVehicleUI => ({
         itemNo: vehicle?.itemNo ?? 1,
@@ -227,7 +227,6 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                 duration: 2000,
             })
     
-            // ✅ Use the new value directly instead of reading from state
             setCalculatingStep("step3")
             const loadingResult = await (
                 dispatch(
@@ -267,9 +266,6 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
         } finally {
             setCalculatingStep(null)
         }
-    }
-        const handleCalculateStep3 = async () => {
-
     }
 
     const handleCalculateStep4 = async () => {
@@ -325,7 +321,6 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
             return
         }
 
-        handleCalculateStep4()
         onSave(formData)
         setFormData(initialForm())
         setCalculatedPremium({})
@@ -341,33 +336,51 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="add-vehicle-modal">
-                <DialogHeader>
+            <DialogContent 
+                className="add-vehicle-modal max-w-4xl p-0 overflow-hidden"
+                style={{ 
+                    maxHeight: "90vh",
+                    height: "90vh",
+                    display: "flex",
+                    flexDirection: "column"
+                }}
+            >
+                {/* Fixed Header */}
+                <DialogHeader className="px-6 py-4 border-b flex-shrink-0">
                     <DialogTitle>{vehicle ? "Edit Vehicle" : "Add New Vehicle"}</DialogTitle>
                 </DialogHeader>
 
-                <div className="modal-content">
+                {/* Scrollable content area */}
+                <div 
+                    ref={contentRef}
+                    className="flex-1 overflow-y-auto px-6 py-4"
+                    style={{ 
+                        maxHeight: "calc(90vh - 140px)",
+                        minHeight: "300px"
+                    }}
+                >
                     {/* Vehicle Information */}
-                    <div className="form-section">
-                        <h4>Vehicle Information</h4>
-                        <div className="form-grid">
+                    <div className="form-section mb-6">
+                        <h4 className="text-lg font-semibold mb-4 text-gray-700">Vehicle Information</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             <div className="form-field">
-                                <Label htmlFor="vehicleRegNo">Registration No *</Label>
+                                <Label htmlFor="vehicleRegNo" className="text-sm font-medium">Registration No *</Label>
                                 <Input
                                     id="vehicleRegNo"
                                     value={formData.vehicleRegNo}
                                     onChange={(e) => handleInputChange("vehicleRegNo", e.target.value)}
                                     placeholder="e.g., ABC-123-XY"
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="vehicleType">Vehicle Type *</Label>
+                                <Label htmlFor="vehicleType" className="text-sm font-medium">Vehicle Type *</Label>
                                 <select
                                     id="vehicleType"
                                     value={formData.vehicleType}
                                     onChange={(e) => handleInputChange("vehicleType", e.target.value)}
-                                    className="form-select"
+                                    className="form-select w-full mt-1 rounded-md border border-gray-300 px-3 py-2"
                                 >
                                     <option value="">Select Type</option>
                                     <option value="Private Car">Private Car</option>
@@ -379,76 +392,82 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="vehicleMake">Make</Label>
+                                <Label htmlFor="vehicleMake" className="text-sm font-medium">Make</Label>
                                 <Input
                                     id="vehicleMake"
                                     value={formData.vehicleMake}
                                     onChange={(e) => handleInputChange("vehicleMake", e.target.value)}
                                     placeholder="e.g., Toyota"
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="vehicleModel">Model</Label>
+                                <Label htmlFor="vehicleModel" className="text-sm font-medium">Model</Label>
                                 <Input
                                     id="vehicleModel"
                                     value={formData.vehicleModel}
                                     onChange={(e) => handleInputChange("vehicleModel", e.target.value)}
                                     placeholder="e.g., Camry"
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="modelYear">Model Year</Label>
+                                <Label htmlFor="modelYear" className="text-sm font-medium">Model Year</Label>
                                 <Input
                                     id="modelYear"
                                     type="number"
                                     value={formData.modelYear}
                                     onChange={(e) => handleInputChange("modelYear", e.target.value)}
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="color">Color</Label>
+                                <Label htmlFor="color" className="text-sm font-medium">Color</Label>
                                 <Input
                                     id="color"
                                     value={formData.color}
                                     onChange={(e) => handleInputChange("color", e.target.value)}
                                     placeholder="e.g., Silver"
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="chassisNo">Chassis No</Label>
+                                <Label htmlFor="chassisNo" className="text-sm font-medium">Chassis No</Label>
                                 <Input
                                     id="chassisNo"
                                     value={formData.chassisNo}
                                     onChange={(e) => handleInputChange("chassisNo", e.target.value)}
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="engineNo">Engine No</Label>
+                                <Label htmlFor="engineNo" className="text-sm font-medium">Engine No</Label>
                                 <Input
                                     id="engineNo"
                                     value={formData.engineNo}
                                     onChange={(e) => handleInputChange("engineNo", e.target.value)}
+                                    className="mt-1"
                                 />
                             </div>
                         </div>
                     </div>
 
                     {/* Coverage Information */}
-                    <div className="form-section">
-                        <h4>Coverage Information</h4>
-                        <div className="form-grid">
+                    <div className="form-section mb-6">
+                        <h4 className="text-lg font-semibold mb-4 text-gray-700">Coverage Information</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             <div className="form-field">
-                                <Label htmlFor="coverType">Cover Type *</Label>
+                                <Label htmlFor="coverType" className="text-sm font-medium">Cover Type *</Label>
                                 <select
                                     id="coverType"
                                     value={formData.coverType}
                                     onChange={(e) => handleInputChange("coverType", e.target.value)}
-                                    className="form-select"
+                                    className="form-select w-full mt-1 rounded-md border border-gray-300 px-3 py-2"
                                 >
                                     <option value="Comprehensive">Comprehensive</option>
                                     <option value="Third Party">Third Party</option>
@@ -457,12 +476,12 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="usage">Usage *</Label>
+                                <Label htmlFor="usage" className="text-sm font-medium">Usage *</Label>
                                 <select
                                     id="usage"
                                     value={formData.usage}
                                     onChange={(e) => handleInputChange("usage", e.target.value)}
-                                    className="form-select"
+                                    className="form-select w-full mt-1 rounded-md border border-gray-300 px-3 py-2"
                                 >
                                     <option value="Private">Private</option>
                                     <option value="Commercial">Commercial</option>
@@ -471,7 +490,7 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="vehicleValue">Vehicle Value *</Label>
+                                <Label htmlFor="vehicleValue" className="text-sm font-medium">Vehicle Value *</Label>
                                 <Input
                                     id="vehicleValue"
                                     type="number"
@@ -479,11 +498,12 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                                     step="0.01"
                                     value={formData.vehicleValue}
                                     onChange={(e) => handleInputChange("vehicleValue", e.target.value)}
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="premiumRate">Premium Rate (%) *</Label>
+                                <Label htmlFor="premiumRate" className="text-sm font-medium">Premium Rate (%) *</Label>
                                 <Input
                                     id="premiumRate"
                                     type="number"
@@ -492,51 +512,66 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                                     step="0.01"
                                     value={formData.premiumRate}
                                     onChange={(e) => handleInputChange("premiumRate", e.target.value)}
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="seatCapacity">Seat Capacity</Label>
+                                <Label htmlFor="seatCapacity" className="text-sm font-medium">Seat Capacity</Label>
                                 <Input
                                     id="seatCapacity"
                                     type="number"
                                     min="0"
                                     value={formData.seatCapacity}
                                     onChange={(e) => handleInputChange("seatCapacity", e.target.value)}
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="location">Location</Label>
+                                <Label htmlFor="location" className="text-sm font-medium">Location</Label>
                                 <Input
                                     id="location"
                                     value={formData.location}
                                     onChange={(e) => handleInputChange("location", e.target.value)}
                                     placeholder="e.g., Lagos"
+                                    className="mt-1"
                                 />
                             </div>
                         </div>
-                        <div className="flex w-full items-center justify-between">
-                            <div className=""><h5>Calculation Results</h5>
-                                {calculatedPremium.basicPremium && (
-                                    <div className="result-row">
-                                        <span>Basic Premium:</span>
-                                        <span>{formatCurrency(calculatedPremium.basicPremium)}</span>
-                                    </div>
-                                )}
+                        
+                        {/* Calculation Section */}
+                        <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                                <div>
+                                    <h5 className="text-sm font-medium text-gray-700">Calculation Results</h5>
+                                    {calculatedPremium.basicPremium && (
+                                        <div className="result-row mt-1">
+                                            <span className="text-sm text-gray-600">Basic Premium:</span>
+                                            <span className="text-sm font-semibold text-gray-900 ml-2">
+                                                {formatCurrency(calculatedPremium.basicPremium)}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                                <Button 
+                                    onClick={handleCalculateStep1} 
+                                    disabled={calculatingStep !== null} 
+                                    size="sm"
+                                    className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                                >
+                                    {calculatingStep === "step1" ? "Calculating..." : "Calculate Basic Premium"}
+                                </Button>
                             </div>
-                            <Button className="" onClick={handleCalculateStep1} disabled={calculatingStep !== null} size="sm">
-                                {calculatingStep === "step1" ? "Calculating..." : "Calculate Basic Premium"}
-                            </Button>
                         </div>
                     </div>
 
                     {/* Additional Costs */}
-                    <div className="form-section">
-                        <h4>Additional Costs</h4>
-                        <div className="form-grid">
+                    <div className="form-section mb-6">
+                        <h4 className="text-lg font-semibold mb-4 text-gray-700">Additional Costs</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="form-field">
-                                <Label htmlFor="trackingCost">Tracking Cost</Label>
+                                <Label htmlFor="trackingCost" className="text-sm font-medium">Tracking Cost</Label>
                                 <Input
                                     id="trackingCost"
                                     type="number"
@@ -544,11 +579,12 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                                     step="0.01"
                                     value={formData.trackingCost}
                                     onChange={(e) => handleInputChange("trackingCost", e.target.value)}
+                                    className="mt-1"
                                 />
                             </div>
 
                             <div className="form-field">
-                                <Label htmlFor="rescueCost">Rescue Cost</Label>
+                                <Label htmlFor="rescueCost" className="text-sm font-medium">Rescue Cost</Label>
                                 <Input
                                     id="rescueCost"
                                     type="number"
@@ -556,36 +592,40 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                                     step="0.01"
                                     value={formData.rescueCost}
                                     onChange={(e) => handleInputChange("rescueCost", e.target.value)}
+                                    className="mt-1"
                                 />
                             </div>
                         </div>
                     </div>
 
                     {/* Discounts */}
-                    <div className="form-section">
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <h4>Discounts ({formData.discounts.length})</h4>
-                            <Button onClick={handleAddDiscount} size="sm" variant="outline">
-                                Add Discount
+                    <div className="form-section mb-6">
+                        <div className="flex justify-between items-center mb-4">
+                            <h4 className="text-lg font-semibold text-gray-700">Discounts ({formData.discounts.length})</h4>
+                            <Button onClick={handleAddDiscount} size="sm" variant="outline" className="border-indigo-300 text-indigo-600 hover:bg-indigo-50">
+                                + Add Discount
                             </Button>
                         </div>
-                        <div className="flex flex-col-reverse gap-3">
+                        <div className="space-y-3">
                             {formData.discounts.map((discount, index) => (
-                                <div key={index} className="adjustment-item ">
-                                    <div className="flex flex-col">
+                                <div key={index} className="p-4 border border-gray-200 rounded-lg bg-gray-50">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                         <div className="form-field">
-                                            <Label>Name</Label>
+                                            <Label className="text-sm font-medium">Name</Label>
                                             <Input
                                                 value={discount.adjustmentName}
                                                 onChange={(e) => handleAdjustmentChange("discount", index, "adjustmentName", e.target.value)}
                                                 placeholder="e.g., NCB Discount"
+                                                className="mt-1"
                                             />
                                         </div>
 
                                         <div className="form-field">
-                                            <div className="w-full flex justify-between">
-                                                <Label>Rate (%)</Label>
-                                                <Label className="">Discount: {calculatedPremium.basicPremium ? formatCurrency(calculatedPremium.basicPremium * (discount.rate / 100)) : "N/A"}</Label>
+                                            <div className="flex justify-between items-center">
+                                                <Label className="text-sm font-medium">Rate (%)</Label>
+                                                <span className="text-xs text-gray-500">
+                                                    Amount: {calculatedPremium.basicPremium ? formatCurrency(calculatedPremium.basicPremium * (discount.rate / 100)) : "N/A"}
+                                                </span>
                                             </div>
                                             <Input
                                                 type="number"
@@ -594,60 +634,68 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                                                 step="0.01"
                                                 value={discount.rate}
                                                 onChange={(e) => handleAdjustmentChange("discount", index, "rate", e.target.value)}
+                                                className="mt-1"
                                             />
                                         </div>
 
-                                        <div className="form-field">
-                                            <Label>Applied On</Label>
-                                            <select
-                                                value={discount.appliedOn}
-                                                onChange={(e) => handleAdjustmentChange("discount", index, "appliedOn", e.target.value)}
-                                                className="form-select"
+                                        <div className="form-field flex items-end gap-2">
+                                            <div className="flex-1">
+                                                <Label className="text-sm font-medium">Applied On</Label>
+                                                <select
+                                                    value={discount.appliedOn}
+                                                    onChange={(e) => handleAdjustmentChange("discount", index, "appliedOn", e.target.value)}
+                                                    className="form-select w-full mt-1 rounded-md border border-gray-300 px-3 py-2"
+                                                >
+                                                    <option value="Premium">Premium</option>
+                                                    <option value="SumInsured">Sum Insured</option>
+                                                </select>
+                                            </div>
+                                            <Button
+                                                onClick={() => handleRemoveDiscount(index)}
+                                                size="sm"
+                                                variant="outline"
+                                                className="border-red-300 text-red-600 hover:bg-red-50 h-[38px]"
                                             >
-                                                <option value="Premium">Premium</option>
-                                                <option value="SumInsured">Sum Insured</option>
-                                            </select>
+                                                Remove
+                                            </Button>
                                         </div>
-
-                                        <Button
-                                            onClick={() => handleRemoveDiscount(index)}
-                                            size="sm"
-                                            variant="outline"
-                                            className="remove-btn w-max"
-                                        >
-                                            Remove
-                                        </Button>
                                     </div>
                                 </div>
                             ))}
+                            {formData.discounts.length === 0 && (
+                                <p className="text-sm text-gray-400 text-center py-2">No discounts added</p>
+                            )}
                         </div>
                     </div>
 
                     {/* Loadings */}
-                    <div className="form-section">
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <h4>Loadings ({formData.loadings.length})</h4>
-                            <Button onClick={handleAddLoading} size="sm" variant="outline">
-                                Add Loading
+                    <div className="form-section mb-6">
+                        <div className="flex justify-between items-center mb-4">
+                            <h4 className="text-lg font-semibold text-gray-700">Loadings ({formData.loadings.length})</h4>
+                            <Button onClick={handleAddLoading} size="sm" variant="outline" className="border-indigo-300 text-indigo-600 hover:bg-indigo-50">
+                                + Add Loading
                             </Button>
                         </div>
-                        <div className="flex flex-col-reverse gap-3">
+                        <div className="space-y-3">
                             {formData.loadings.map((loading, index) => (
-                                <div key={index} className="adjustment-item">
-                                    <div className="adjustment-grid">
+                                <div key={index} className="p-4 border border-gray-200 rounded-lg bg-gray-50">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                         <div className="form-field">
-                                            <Label>Name</Label>
+                                            <Label className="text-sm font-medium">Name</Label>
                                             <Input
                                                 value={loading.adjustmentName}
                                                 onChange={(e) => handleAdjustmentChange("loading", index, "adjustmentName", e.target.value)}
                                                 placeholder="e.g., Inexperienced Driver"
+                                                className="mt-1"
                                             />
                                         </div>
 
                                         <div className="form-field">
-                                            <div className="w-full flex justify-between">
-                                                <Label>Rate (%)</Label>
-                                                <Label className="">Loading: {calculatedPremium.basicPremium ? formatCurrency(calculatedPremium.basicPremium * (loading.rate / 100)) : "N/A"}</Label>
+                                            <div className="flex justify-between items-center">
+                                                <Label className="text-sm font-medium">Rate (%)</Label>
+                                                <span className="text-xs text-gray-500">
+                                                    Amount: {calculatedPremium.basicPremium ? formatCurrency(calculatedPremium.basicPremium * (loading.rate / 100)) : "N/A"}
+                                                </span>
                                             </div>
                                             <Input
                                                 type="number"
@@ -656,50 +704,75 @@ export const AddVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddVehicle
                                                 step="0.01"
                                                 value={loading.rate}
                                                 onChange={(e) => handleAdjustmentChange("loading", index, "rate", e.target.value)}
+                                                className="mt-1"
                                             />
                                         </div>
 
-                                        <div className="form-field">
-                                            <Label>Applied On</Label>
-                                            <select
-                                                value={loading.appliedOn}
-                                                onChange={(e) => handleAdjustmentChange("loading", index, "appliedOn", e.target.value)}
-                                                className="form-select"
+                                        <div className="form-field flex items-end gap-2">
+                                            <div className="flex-1">
+                                                <Label className="text-sm font-medium">Applied On</Label>
+                                                <select
+                                                    value={loading.appliedOn}
+                                                    onChange={(e) => handleAdjustmentChange("loading", index, "appliedOn", e.target.value)}
+                                                    className="form-select w-full mt-1 rounded-md border border-gray-300 px-3 py-2"
+                                                >
+                                                    <option value="SumInsured">Sum Insured</option>
+                                                    <option value="Premium">Premium</option>
+                                                </select>
+                                            </div>
+                                            <Button
+                                                onClick={() => handleRemoveLoading(index)}
+                                                size="sm"
+                                                variant="outline"
+                                                className="border-red-300 text-red-600 hover:bg-red-50 h-[38px]"
                                             >
-                                                <option value="SumInsured">Sum Insured</option>
-                                                <option value="Premium">Premium</option>
-                                            </select>
+                                                Remove
+                                            </Button>
                                         </div>
-
-                                        <Button onClick={() => handleRemoveLoading(index)} size="sm" variant="outline" className="remove-btn">
-                                            Remove
-                                        </Button>
                                     </div>
                                 </div>
                             ))}
+                            {formData.loadings.length === 0 && (
+                                <p className="text-sm text-gray-400 text-center py-2">No loadings added</p>
+                            )}
                         </div>
                     </div>
-                    <Button
-                        onClick={async () => {
-                            await handleCalculateStep2()
-                            handleCalculateStep3()
-                        }}
-                        disabled={calculatingStep !== null || !calculatedPremium.basicPremium || calculatedPremium.grossPremium}
-                        variant="outline"
-                        className="h-10"
-                    >
-                        {calculatedPremium.grossPremium ? (<>
-                            Gross Premium : {calculatedPremium.grossPremium}</>) : (
-                            <>{(calculatingStep === "step3" || calculatingStep === "step2") ? "Calculating..." : "Apply Discount & Loadings"}</>
-                        )}
-                    </Button>
 
-                    <div className="modal-actions">
-                        <Button disabled={calculatingStep !== null || !calculatedPremium.grossPremium} loading={calculatingStep === "step4"} onClick={handleSave} className="w-[120px]">Save Vehicle</Button>
-                        <Button onClick={onClose} variant="outline">
-                            Cancel
+                    {/* Apply Discount & Loadings Button */}
+                    <div className="mb-4">
+                        <Button
+                            onClick={async () => {
+                                await handleCalculateStep2()
+                            }}
+                            disabled={calculatingStep !== null || !calculatedPremium.basicPremium || calculatedPremium.grossPremium}
+                            variant="outline"
+                            className="w-full h-10 border-indigo-300 text-indigo-600 hover:bg-indigo-50"
+                        >
+                            {calculatedPremium.grossPremium ? (
+                                <>Gross Premium: {formatCurrency(calculatedPremium.grossPremium)}</>
+                            ) : (
+                                <>{(calculatingStep === "step3" || calculatingStep === "step2") ? "Calculating..." : "Apply Discount & Loadings"}</>
+                            )}
                         </Button>
                     </div>
+                    
+                    {/* Add extra bottom padding for better scrolling */}
+                    <div className="h-4" />
+                </div>
+
+                {/* Fixed Footer */}
+                <div className="flex-shrink-0 bg-white border-t border-gray-200 px-6 py-4 flex justify-end gap-3">
+                    <Button 
+                        disabled={calculatingStep !== null || !calculatedPremium.grossPremium} 
+                        loading={calculatingStep === "step4"} 
+                        onClick={handleSave} 
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white min-w-[120px]"
+                    >
+                        Save Vehicle
+                    </Button>
+                    <Button onClick={onClose} variant="outline" className="border-gray-300">
+                        Cancel
+                    </Button>
                 </div>
             </DialogContent>
         </Dialog>

@@ -33,15 +33,8 @@ import "./CreatePolicy.css"
 import { useToast } from "../../ui/use-toast"
 import { SERVER_URL } from "../../../utils/constants"
 
-// Currency exchange rates API
-const EXCHANGE_RATE_API_URL = "https://api.frankfurter.app/latest"
-// Alternative API (free, no API key needed): https://api.exchangerate-api.com/v4/latest/
 
-interface ExchangeRateResponse {
-  rates: Record<string, number>
-  base: string
-  date: string
-}
+
 
 const CreatePolicy = () => {
   const { toast } = useToast()
@@ -52,6 +45,8 @@ const CreatePolicy = () => {
   const businessId = businessIdParam ?? null
 
   const [isFetchingRate, setIsFetchingRate] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSuccess, setIsSuccess] = useState(false)
 
   const underwritingState = useSelector((state: RootState) => state.underwritings || {})
 
@@ -128,24 +123,22 @@ const CreatePolicy = () => {
     riskLocation: ""
   })
 
-  // Function to fetch exchange rate
   const fetchExchangeRate = async (fromCurrency: string, toCurrency: string = "NGN") => {
     if (fromCurrency === toCurrency) {
       setFormData(prev => ({ ...prev, exRate: 1 }))
       return
     }
-
+  
     setIsFetchingRate(true)
     try {
-      // Using Frankfurter API (free, no API key needed)
-      const response = await fetch(`${EXCHANGE_RATE_API_URL}?from=${fromCurrency}&to=${toCurrency}`)
+      const response = await fetch(`https://api.exchangerate-api.com/v4/latest/${fromCurrency}`)
       
       if (!response.ok) {
         throw new Error("Failed to fetch exchange rate")
       }
       
-      const data: ExchangeRateResponse = await response.json()
-      const rate = data.rates[toCurrency]
+      const data = await response.json()
+      const rate = data.rates?.[toCurrency]
       
       if (rate) {
         setFormData(prev => ({ ...prev, exRate: rate }))
@@ -159,15 +152,12 @@ const CreatePolicy = () => {
       }
     } catch (error) {
       console.error("Error fetching exchange rate:", error)
-      // Fallback to manual rate or keep existing rate
       toast({
-        description: `Could not fetch exchange rate. Please enter manually or use default rate.`,
+        description: `Could not fetch live rate. Using approximate rate.`,
         duration: 4000,
         variant: "destructive"
       })
-      // Keep existing rate or set to default
       if (fromCurrency !== "NGN") {
-        // Default approximate rates as fallback
         const fallbackRates: Record<string, number> = {
           USD: 1500,
           EUR: 1600,
@@ -185,28 +175,14 @@ const CreatePolicy = () => {
     }
   }
 
-  // Handle currency change and fetch exchange rate
   const handleCurrencyChange = (currencyValue: string) => {
     setFormData(prev => ({ ...prev, currency: currencyValue }))
-    // Fetch exchange rate when currency changes (converting to NGN as base)
     if (currencyValue !== "NGN") {
       fetchExchangeRate(currencyValue, "NGN")
     } else {
       setFormData(prev => ({ ...prev, exRate: 1 }))
     }
   }
-
-  // Remove the default value setting useEffect - we want placeholders instead
-  // Comment out or modify the useEffect that sets default values
-  useEffect(() => {
-    // Don't auto-set default values - let placeholders show
-    // Only set if specifically needed and user hasn't interacted
-  }, [businessTypeOptions, accountTypeOptions, busChannelOptions, subChannelOptions])
-
-  // Also remove the biz source default setting
-  useEffect(() => {
-    // Don't auto-set biz source default
-  }, [bizSourceOptions])
 
   const [validationErrors, setValidationErrors] = useState<string[]>([])
 
@@ -285,14 +261,61 @@ const CreatePolicy = () => {
     }
   }, [dispatch, riskClass])
 
-  // Fixed navigation after successful policy creation
+  // ✅ FIX: Handle successful policy creation with toast and navigation
   useEffect(() => {
     if (success.createPolicy && currentPolicy?.proposalNo) {
-      // Navigate to edit policy page with the policy number
-      navigate(`/underwritings/edit/${currentPolicy.proposalNo}`)
-      dispatch(clearMessages())
+      // Show success toast
+      toast({
+        description: (
+          <div className="flex items-center gap-3">
+            <div className="flex-shrink-0 w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">
+              <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <div>
+              <p className="font-medium text-green-800 dark:text-green-200">
+                Policy Created Successfully! ✅
+              </p>
+              {currentPolicy?.proposalNo && (
+                <p className="text-sm text-green-700 dark:text-green-300 mt-0.5">
+                  Policy Number: <span className="font-mono font-semibold">{currentPolicy.proposalNo}</span>
+                </p>
+              )}
+            </div>
+          </div>
+        ),
+        duration: 4000,
+        variant: "success",
+        className: "border-l-4 border-green-500 shadow-lg",
+      })
+
+      setIsSuccess(true)
+      setIsSubmitting(false)
+
+      // ✅ Navigate back to underwriting page after a short delay
+      setTimeout(() => {
+        dispatch(clearMessages())
+        navigate("/underwritings")
+      }, 1500)
     }
-  }, [success.createPolicy, navigate, dispatch, currentPolicy])
+  }, [success.createPolicy, currentPolicy, navigate, dispatch, toast])
+
+  // ✅ Handle error state
+  useEffect(() => {
+    if (error.createPolicy) {
+      toast({
+        variant: "destructive",
+        title: "Error Creating Policy ❌",
+        description: typeof error.createPolicy === "string" 
+          ? error.createPolicy 
+          : error.createPolicy?.message || "Failed to create policy. Please try again.",
+        duration: 5000,
+        className: "border-l-4 border-red-500",
+      })
+      setIsSubmitting(false)
+    }
+  }, [error.createPolicy, toast])
 
   const handleInputChange = (field: keyof CreatePolicyRequest, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -305,13 +328,14 @@ const CreatePolicy = () => {
     if (!riskClass) errors.push("Business category is required")
     if (!formData.subriskID) errors.push("Subclass/Product is required")
     if (!formData.branchID) errors.push("Branch is required")
+    
     if (insuredType === "individual") {
       if (!formData.surname) errors.push("Surname is required")
       if (!formData.firstName) errors.push("First name is required")
     } else {
       if (!formData.insuredID) errors.push("Company name is required")
     }
-    if (!formData.partyID) errors.push("Agent is required")
+    
     if (!formData.mktStaffID) errors.push("Marketing staff is required")
     if (!formData.startDate) errors.push("Start date is required")
     if (!formData.endDate) errors.push("End date is required")
@@ -319,11 +343,8 @@ const CreatePolicy = () => {
     if (!formData.insMobilePhone) errors.push("Mobile phone is required")
     if (!formData.insEmail) errors.push("Email is required")
 
-    if (!formData.businessType) errors.push("Business Type is required")
-    if (!formData.accountType) errors.push("Account Type is required")
     if (!formData.busChannel) errors.push("Business Channel is required")
     if (!formData.subChannel) errors.push("Sub Channel is required")
-    if (!formData.bizSource) errors.push("Business Source is required")
 
     if (formData.startDate && formData.endDate && new Date(formData.startDate) >= new Date(formData.endDate)) {
       errors.push("End date must be after start date")
@@ -336,6 +357,30 @@ const CreatePolicy = () => {
     return errors
   }
 
+  // Get default values for commented fields
+  const getDefaultValues = () => {
+    const defaultBizSource = bizSourceOptions?.length > 0 
+      ? (bizSourceOptions[0]?.value || bizSourceOptions[0]?.code || bizSourceOptions[0] || "WALK_IN")
+      : "WALK_IN"
+    
+    const defaultBusinessType = businessTypeOptions?.length > 0
+      ? (businessTypeOptions[0]?.value || businessTypeOptions[0] || "NEW_BUSINESS")
+      : "NEW_BUSINESS"
+    
+    const defaultAccountType = accountTypeOptions?.length > 0
+      ? (accountTypeOptions[0]?.value || accountTypeOptions[0] || "STANDARD")
+      : "STANDARD"
+    
+    const defaultPartyID = agents?.length > 0 ? agents[0]?.partyID : "DEFAULT_AGENT"
+
+    return {
+      bizSource: defaultBizSource,
+      businessType: defaultBusinessType,
+      accountType: defaultAccountType,
+      partyID: defaultPartyID
+    }
+  }
+
   const handleSubmit = () => {
     const errors = validateForm()
     if (errors.length > 0) {
@@ -344,35 +389,67 @@ const CreatePolicy = () => {
       return
     }
 
+    // Prevent multiple submissions
+    if (isSubmitting) {
+      toast({
+        description: "Please wait, creating policy...",
+        duration: 2000,
+      })
+      return
+    }
+
+    // Get default values for commented fields
+    const defaultValues = getDefaultValues()
+    
+    // Prepare payload with defaults for commented fields
+    const payload = { 
+      ...formData,
+      bizSource: formData.bizSource || defaultValues.bizSource,
+      businessType: formData.businessType || defaultValues.businessType,
+      accountType: formData.accountType || defaultValues.accountType,
+      partyID: formData.partyID || defaultValues.partyID,
+    }
+    
     // Ensure dates are in ISO format
-    const payload = { ...formData }
     if (payload.startDate) payload.startDate = new Date(payload.startDate).toISOString()
     if (payload.endDate) payload.endDate = new Date(payload.endDate).toISOString()
+  
+    console.log("Submitting payload:", payload)
+
+    setIsSubmitting(true)
 
     dispatch(createPolicy(payload) as any)
       .unwrap()
       .then((newPolicy: any) => {
-        toast({
-          description: "Policy created successfully",
-          variant: "success",
-          duration: 3000
-        })
-
-        // The navigation will happen in the useEffect above when success.createPolicy becomes true
-        // and currentPolicy is populated
+        // Success is handled by the useEffect above
+        console.log("Policy created successfully:", newPolicy)
       })
       .catch((err: any) => {
-        console.error("Failed to create policy", err)
+        console.error("Failed to create policy:", err)
+        setIsSubmitting(false)
         toast({
           variant: "destructive",
-          title: "Error",
-          description: typeof err === "string" ? err : err?.message || "Failed to create policy"
+          title: "Error Creating Policy ❌",
+          description: typeof err === "string" ? err : err?.message || "Failed to create policy. Please check your inputs and try again.",
+          duration: 5000,
+          className: "border-l-4 border-red-500",
         })
       })
   }
 
   const handleCancel = () => {
-    navigate("/underwritings")
+    // Check if form has changes
+    const hasChanges = Object.values(formData).some(value => 
+      value !== "" && value !== 0 && value !== "NGN" && value !== 100
+    )
+    
+    if (hasChanges && !isSuccess) {
+      if (window.confirm("You have unsaved changes. Are you sure you want to leave?")) {
+        navigate("/underwritings")
+      }
+    } else {
+      navigate("/underwritings")
+    }
   }
 
   const filteredProducts = (products || []).filter(p => p.riskID === riskClass)
@@ -381,37 +458,31 @@ const CreatePolicy = () => {
   const agentOptions = (agents || []).map(a => ({ value: a.partyID, label: a.party }))
   const mktStaffOptions = (mktStaffs || []).map(s => ({ value: s.mktStaffID, label: s.staffName }))
 
-  // Business Type options - ensure placeholder shows if no selection
   const businessTypeSelectOptions = (businessTypeOptions || []).map(opt => ({ 
     value: opt.value || opt, 
     label: opt.label || opt 
   }))
 
-  // Account Type options
   const accountTypeSelectOptions = (accountTypeOptions || []).map(opt => ({ 
     value: opt.value || opt, 
     label: opt.label || opt 
   }))
 
-  // Business Channel options
   const busChannelSelectOptions = (busChannelOptions || []).map(opt => ({ 
     value: opt.value || opt, 
     label: opt.label || opt 
   }))
 
-  // Sub Channel options
   const subChannelSelectOptions = (subChannelOptions || []).map(opt => ({ 
     value: opt.value || opt, 
     label: opt.label || opt 
   }))
 
-  // Biz Source options
   const bizSourceSelectOptions = (bizSourceOptions || []).map(source => ({ 
     value: source.value || source.code || source, 
     label: source.label || source.description || source 
   }))
 
-  // Occupation options
   const occupationSelectOptions = (occupationOptions || []).map(occ => ({ 
     value: occ.value || occ, 
     label: occ.label || occ 
@@ -427,15 +498,43 @@ const CreatePolicy = () => {
   const companyCustomerOptions = (customers || [])
     .filter(c => (c.insuredType ?? "").toString().toLowerCase() === "corporate")
     .map(c => ({ value: c.insuredID, label: c.fullName ?? c.orgName ?? c.insuredID }))
-  
+
+  // Determine button state
+  const isButtonDisabled = isSubmitting || loading.createPolicy || isSuccess
+
   return (
     <div className="create-policy-container">
       <div className="create-policy-header">
         <h1>Create New Policy</h1>
         <div className="header-actions">
-          <Button onClick={handleCancel} variant="outline" className="bg-white border-gray-300 hover:bg-gray-50 text-gray-700">Cancel</Button>
-          <Button onClick={handleSubmit} disabled={loading.createPolicy} className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
-            {loading.createPolicy ? "Creating..." : "Create Policy"}
+          <Button 
+            onClick={handleCancel} 
+            variant="outline" 
+            className="bg-white border-gray-300 hover:bg-gray-50 text-gray-700"
+            disabled={isButtonDisabled}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleSubmit} 
+            disabled={isButtonDisabled}
+            className={`${isSuccess ? 'bg-green-600 hover:bg-green-700' : 'bg-indigo-600 hover:bg-indigo-700'} text-white shadow-sm`}
+          >
+            {isSubmitting ? (
+              <>
+                <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2"></span>
+                Creating...
+              </>
+            ) : isSuccess ? (
+              <>
+                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                Created! ✅
+              </>
+            ) : (
+              "Create Policy"
+            )}
           </Button>
         </div>
       </div>
@@ -450,7 +549,30 @@ const CreatePolicy = () => {
           </div>
         )}
 
-        {error.createPolicy && <div className="error-message border border-red-200 bg-red-50 text-red-600 rounded-md p-4 mb-6">{error.createPolicy}</div>}
+        {error.createPolicy && !isSuccess && (
+          <div className="error-message border border-red-200 bg-red-50 text-red-600 rounded-md p-4 mb-6">
+            {typeof error.createPolicy === 'string' 
+              ? error.createPolicy 
+              : error.createPolicy?.message || "An error occurred while creating the policy"}
+          </div>
+        )}
+
+        {/* ✅ Success banner */}
+        {isSuccess && (
+          <div className="success-message border border-green-200 bg-green-50 text-green-700 rounded-md p-4 mb-6 flex items-center gap-3">
+            <div className="flex-shrink-0 w-6 h-6 rounded-full bg-green-500 flex items-center justify-center">
+              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <div>
+              <p className="font-medium">Policy created successfully! ✅</p>
+              {currentPolicy?.proposalNo && (
+                <p className="text-sm">Policy Number: <span className="font-mono font-semibold">{currentPolicy.proposalNo}</span></p>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="form-section">
           <h3>Business Information</h3>
@@ -462,7 +584,7 @@ const CreatePolicy = () => {
                 value={riskClass ? { value: riskClass, label: risks.find(r => r.riskID === riskClass)?.riskName } : null}
                 onChange={(opt: SingleValue<{ value: string; label: string }>) => setRiskClass(opt?.value ?? "")}
                 placeholder="Select Business Category"
-                isDisabled={businessId !== "All" && businessId !== null}
+                isDisabled={businessId !== "All" && businessId !== null || isButtonDisabled}
                 isClearable
                 classNamePrefix="react-select"
               />
@@ -478,7 +600,7 @@ const CreatePolicy = () => {
                   handleInputChange("productID", opt?.value ?? "")
                 }}
                 placeholder="Select Subclass"
-                isDisabled={!riskClass}
+                isDisabled={!riskClass || isButtonDisabled}
                 isClearable
                 classNamePrefix="react-select"
               />
@@ -491,39 +613,7 @@ const CreatePolicy = () => {
                 value={branchOptions.find(b => b.value === formData.branchID) || null}
                 onChange={(opt: SingleValue<{ value: string; label: string }>) => handleInputChange("branchID", opt?.value ?? "")}
                 placeholder="Select Branch"
-                classNamePrefix="react-select"
-              />
-            </div>
-
-            <div className="form-field">
-              <Label htmlFor="bizSource">Business Source *</Label>
-              <Select
-                options={bizSourceSelectOptions}
-                value={bizSourceSelectOptions.find(opt => opt.value === formData.bizSource) || null}
-                onChange={(opt: SingleValue<{ value: string; label: string }>) => handleInputChange("bizSource", opt?.value ?? "")}
-                placeholder="Select Business Source"
-                classNamePrefix="react-select"
-              />
-            </div>
-
-            <div className="form-field">
-              <Label htmlFor="businessType">Business Type *</Label>
-              <Select
-                options={businessTypeSelectOptions}
-                value={businessTypeSelectOptions.find(b => b.value === formData.businessType) || null}
-                onChange={(opt: SingleValue<{ value: string; label: string }>) => handleInputChange("businessType", opt?.value ?? "")}
-                placeholder="Select Business Type"
-                classNamePrefix="react-select"
-              />
-            </div>
-
-            <div className="form-field">
-              <Label htmlFor="accountType">Account Type *</Label>
-              <Select
-                options={accountTypeSelectOptions}
-                value={accountTypeSelectOptions.find(a => a.value === formData.accountType) || null}
-                onChange={(opt: SingleValue<{ value: string; label: string }>) => handleInputChange("accountType", opt?.value ?? "")}
-                placeholder="Select Account Type"
+                isDisabled={isButtonDisabled}
                 classNamePrefix="react-select"
               />
             </div>
@@ -535,6 +625,7 @@ const CreatePolicy = () => {
                 value={busChannelSelectOptions.find(c => c.value === formData.busChannel) || null}
                 onChange={(opt: SingleValue<{ value: string; label: string }>) => handleInputChange("busChannel", opt?.value ?? "")}
                 placeholder="Select Channel"
+                isDisabled={isButtonDisabled}
                 classNamePrefix="react-select"
               />
             </div>
@@ -546,6 +637,7 @@ const CreatePolicy = () => {
                 value={subChannelSelectOptions.find(s => s.value === formData.subChannel) || null}
                 onChange={(opt: SingleValue<{ value: string; label: string }>) => handleInputChange("subChannel", opt?.value ?? "")}
                 placeholder="Select Sub-Channel"
+                isDisabled={isButtonDisabled}
                 classNamePrefix="react-select"
               />
             </div>
@@ -565,6 +657,7 @@ const CreatePolicy = () => {
                   setFormData(prev => ({ ...prev, isOrg: false }));
                   handleInputChange("insuredID", "");
                 }}
+                disabled={isButtonDisabled}
               >
                 Individual
               </button>
@@ -576,6 +669,7 @@ const CreatePolicy = () => {
                   setFormData(prev => ({ ...prev, isOrg: true }));
                   handleInputChange("insuredID", "");
                 }}
+                disabled={isButtonDisabled}
               >
                 Corporate
               </button>
@@ -607,6 +701,7 @@ const CreatePolicy = () => {
                     options={individualCustomerOptions}
                     placeholder="Search Existing Customer..."
                     classNamePrefix="react-select"
+                    isDisabled={isButtonDisabled}
                   />
                 </div>
 
@@ -617,6 +712,7 @@ const CreatePolicy = () => {
                     value={formData.surname}
                     onChange={(e) => handleInputChange("surname", e.target.value)}
                     placeholder="Doe"
+                    disabled={isButtonDisabled}
                   />
                 </div>
 
@@ -627,20 +723,22 @@ const CreatePolicy = () => {
                     value={formData.firstName}
                     onChange={(e) => handleInputChange("firstName", e.target.value)}
                     placeholder="John"
+                    disabled={isButtonDisabled}
                   />
                 </div>
-                <div className="form-field form-field-full">
+                <div className="form-field ">
                   <Label htmlFor="otherNames">Other Names</Label>
                   <Input
                     id="otherNames"
                     value={formData.otherNames}
                     onChange={(e) => handleInputChange("otherNames", e.target.value)}
                     placeholder="Middle Name etc."
+                    disabled={isButtonDisabled}
                   />
                 </div>
               </>
             ) : (
-              <div className="form-field form-field-full">
+              <div className="form-field ">
                 <Label htmlFor="companyName">Company Name *</Label>
                 <CreatableSelect
                   isClearable
@@ -663,11 +761,12 @@ const CreatePolicy = () => {
                   options={companyCustomerOptions}
                   placeholder="Search Company..."
                   classNamePrefix="react-select"
+                  isDisabled={isButtonDisabled}
                 />
               </div>
             )}
 
-            <div className="form-field form-field-full">
+            <div className="form-field ">
               <Label htmlFor="insAddress">Address *</Label>
               <textarea
                 id="insAddress"
@@ -676,6 +775,7 @@ const CreatePolicy = () => {
                 value={formData.insAddress}
                 onChange={(e) => handleInputChange("insAddress", e.target.value)}
                 placeholder="Full Street Address"
+                disabled={isButtonDisabled}
               />
             </div>
 
@@ -686,6 +786,7 @@ const CreatePolicy = () => {
                 value={formData.insMobilePhone}
                 onChange={(e) => handleInputChange("insMobilePhone", e.target.value)}
                 placeholder="Enter mobile number"
+                disabled={isButtonDisabled}
               />
             </div>
 
@@ -697,6 +798,7 @@ const CreatePolicy = () => {
                 value={formData.insEmail}
                 onChange={(e) => handleInputChange("insEmail", e.target.value)}
                 placeholder="example@domain.com"
+                disabled={isButtonDisabled}
               />
             </div>
 
@@ -709,6 +811,7 @@ const CreatePolicy = () => {
                 placeholder="Select Occupation"
                 isClearable
                 isSearchable
+                isDisabled={isButtonDisabled}
                 classNamePrefix="react-select"
               />
             </div>
@@ -719,23 +822,13 @@ const CreatePolicy = () => {
           <h3>Agent & Marketing Information</h3>
           <div className="form-grid">
             <div className="form-field">
-              <Label htmlFor="partyID">Partner / Agent *</Label>
-              <Select
-                options={agentOptions}
-                value={agentOptions.find(a => a.value === formData.partyID) || null}
-                onChange={(opt: SingleValue<{ value: string; label: string }>) => handleInputChange("partyID", opt?.value ?? "")}
-                placeholder="Select Agent"
-                classNamePrefix="react-select"
-              />
-            </div>
-
-            <div className="form-field">
               <Label htmlFor="mktStaffID">Marketing Staff *</Label>
               <Select
                 options={mktStaffOptions}
                 value={mktStaffOptions.find(s => s.value === formData.mktStaffID) || null}
                 onChange={(opt: SingleValue<{ value: string; label: string }>) => handleInputChange("mktStaffID", opt?.value ?? "")}
                 placeholder="Select Marketing Staff"
+                isDisabled={isButtonDisabled}
                 classNamePrefix="react-select"
               />
             </div>
@@ -764,6 +857,7 @@ const CreatePolicy = () => {
                     handleInputChange("endDate", "");
                   }
                 }}
+                disabled={isButtonDisabled}
               />
             </div>
 
@@ -774,6 +868,7 @@ const CreatePolicy = () => {
                 type="date"
                 value={formData.endDate ? formData.endDate.split('T')[0] : ""}
                 onChange={e => handleInputChange("endDate", e.target.value)}
+                disabled={isButtonDisabled}
               />
             </div>
 
@@ -786,6 +881,7 @@ const CreatePolicy = () => {
                 max={100}
                 value={formData.proportionRate}
                 onChange={(e) => handleInputChange("proportionRate", Number(e.target.value))}
+                disabled={isButtonDisabled}
               />
             </div>
 
@@ -801,7 +897,7 @@ const CreatePolicy = () => {
                 }}
                 placeholder="Select Currency"
                 classNamePrefix="react-select"
-                isDisabled={isFetchingRate}
+                isDisabled={isFetchingRate || isButtonDisabled}
               />
               {isFetchingRate && (
                 <div className="text-sm text-blue-600 mt-1">Fetching exchange rate...</div>
@@ -820,16 +916,41 @@ const CreatePolicy = () => {
                 step={0.01}
                 value={formData.exRate}
                 onChange={e => handleInputChange("exRate", Number(e.target.value))}
-                disabled={isFetchingRate}
+                disabled={isFetchingRate || isButtonDisabled}
               />
             </div>
           </div>
         </div>
 
         <div className="footer-actions">
-          <Button onClick={handleCancel} variant="outline" className="bg-white border-gray-300 hover:bg-gray-50 text-gray-700">Cancel</Button>
-          <Button onClick={handleSubmit} disabled={loading.createPolicy} className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm px-8">
-            {loading.createPolicy ? "Creating Policy..." : "Create Policy"}
+          <Button 
+            onClick={handleCancel} 
+            variant="outline" 
+            className="bg-white border-gray-300 hover:bg-gray-50 text-gray-700"
+            disabled={isButtonDisabled}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleSubmit} 
+            disabled={isButtonDisabled}
+            className={`${isSuccess ? 'bg-green-600 hover:bg-green-700' : 'bg-indigo-600 hover:bg-indigo-700'} text-white shadow-sm px-8`}
+          >
+            {isSubmitting ? (
+              <>
+                <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2"></span>
+                Creating Policy...
+              </>
+            ) : isSuccess ? (
+              <>
+                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                Created! ✅
+              </>
+            ) : (
+              "Create Policy"
+            )}
           </Button>
         </div>
       </div>

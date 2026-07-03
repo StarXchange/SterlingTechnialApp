@@ -4,7 +4,6 @@ import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { FileText, Calculator, File, ScrollText, AlertCircle, Paperclip, FileCode2 } from "lucide-react";
 import type { RootState } from "../../../features/store";
-import "./PolicyTabs.css";
 import { useComingSoon } from "./coming-soon-context";
 
 const PolicyTabs = () => {
@@ -26,6 +25,10 @@ const PolicyTabs = () => {
         activeTab = "policy-doc";
     } else if (location.pathname.includes("/debit-note")) {
         activeTab = "debit-note";
+    } else if (location.pathname.includes("/credit-note")) {
+        activeTab = "credit-note";
+    } else if (location.pathname.includes("/coinsurance")) {
+        activeTab = "coinsurance";
     }
 
     const handleTabClick = (tab: string) => {
@@ -37,10 +40,14 @@ const PolicyTabs = () => {
                 navigate(`/underwritings/edit/${encodeURIComponent(policyNo)}`);
                 break;
             case "calculator":
+                // ALWAYS go to the same calculator component for ALL products
                 navigate(`/underwritings/edit/${encodeURIComponent(policyNo)}/calculator`);
                 break;
             case "debit-note":
                 navigate(`/underwritings/edit/${encodeURIComponent(policyNo)}/debit-note`);
+                break;
+            case "credit-note":
+                navigate(`/underwritings/edit/${encodeURIComponent(policyNo)}/credit-note`);
                 break;
             case "policy-doc":
                 navigate(`/underwritings/edit/${encodeURIComponent(policyNo)}/policy-doc`);
@@ -57,72 +64,65 @@ const PolicyTabs = () => {
 
     const riskName = risks.find(r => r.riskID === currentPolicy?.riskID)?.riskName || "Risk";
 
+    // Helper function to get tab styles
+    const getTabStyles = (tab: string, isComingSoon: boolean = false) => {
+        const isActive = isComingSoon 
+            ? comingSoonTab === tab 
+            : activeTab === tab && !comingSoonTab;
+        
+        return `relative flex items-center px-5 py-3 text-sm font-medium transition-all duration-200 border-b-2 ${
+            isActive 
+                ? 'text-blue-600 border-blue-600 bg-blue-50/50' 
+                : 'text-slate-600 border-transparent hover:text-slate-900 hover:border-slate-300 hover:bg-slate-50'
+        }`;
+    };
+
     return (
-        <div className="pc-tabs-container">
-            <div className="pc-tabs-list">
+        <div className="w-full bg-white border-b border-slate-200 shadow-sm">
+            <div className="flex items-center overflow-x-auto px-4 space-x-10">
+                {/* Policy Info Tab */}
                 <button
-                    className={`pc-tab-item ${activeTab === "details" && !comingSoonTab ? "active" : ""}`}
+                    className={getTabStyles("details")}
                     onClick={() => handleTabClick("details")}
                 >
-                    <div className="pc-tab-divider"></div>
-                    <FileText className="w-4 h-4 mr-2" />
-                    Policy Info
+                    <FileText className="w-4 h-4 mr-2 flex-shrink-0" />
+                    <span>Policy Info</span>
                 </button>
+
+                {/* Risk Details Tab - ALWAYS goes to calculator */}
                 <button
-                    className={`pc-tab-item ${activeTab === "calculator" && !comingSoonTab ? "active" : ""}`}
+                    className={getTabStyles("calculator")}
                     onClick={() => handleTabClick("calculator")}
                 >
-                    <div className="pc-tab-divider"></div>
-                    <Calculator className="w-4 h-4 mr-2" />
-                    {riskName} Details
+                    <Calculator className="w-4 h-4 mr-2 flex-shrink-0" />
+                    <span>{riskName} Details</span>
                 </button>
+
+                {/* Debit Notes Tab */}
                 <button
-                    className={`pc-tab-item ${activeTab === "debit-note" && !comingSoonTab ? "active" : ""}`}
+                    className={getTabStyles("debit-note")}
                     onClick={() => handleTabClick("debit-note")}
                 >
-                    <div className="pc-tab-divider"></div>
-                    <ScrollText className="w-4 h-4 mr-2" />
-                    Debit Notes
+                    <ScrollText className="w-4 h-4 mr-2 flex-shrink-0" />
+                    <span>Debit Notes</span>
                 </button>
+
+                {/* CoIns.(Credit Note) Tab - Now active */}
                 <button
-                    className={`pc-tab-item ${comingSoonTab === "coins" ? "active" : ""}`}
-                    onClick={() => handleComingSoonTab("coins")}
+                    className={getTabStyles("credit-note")}
+                    onClick={() => handleTabClick("credit-note")}
                 >
-                    <div className="pc-tab-divider"></div>
-                    <FileText className="w-4 h-4 mr-2" />
-                    CoIns.(Ceded) <span className="pc-badge-soon">Soon</span>
+                    <FileText className="w-4 h-4 mr-2 flex-shrink-0" />
+                    <span>CoIns.(Credit Note)</span>
                 </button>
+
+                {/* Attachments Tab - Coming Soon */}
                 <button
-                    className={`pc-tab-item ${comingSoonTab === "orc" ? "active" : ""}`}
-                    onClick={() => handleComingSoonTab("orc")}
-                >
-                    <div className="pc-tab-divider"></div>
-                    <FileText className="w-4 h-4 mr-2" />
-                    ORC Notes <span className="pc-badge-soon">Soon</span>
-                </button>
-                <button
-                    className={`pc-tab-item ${activeTab === "policy-doc" && !comingSoonTab ? "active" : ""}`}
-                    onClick={() => handleTabClick("policy-doc")}
-                >
-                    <div className="pc-tab-divider"></div>
-                    <FileCode2 className="w-4 h-4 mr-2" />
-                    Policy Doc
-                </button>
-                <button
-                    className={`pc-tab-item ${comingSoonTab === "claims" ? "active" : ""}`}
-                    onClick={() => handleComingSoonTab("claims")}
-                >
-                    <div className="pc-tab-divider"></div>
-                    <AlertCircle className="w-4 h-4 mr-2" />
-                    Claim <span className="pc-badge-soon">Soon</span>
-                </button>
-                <button
-                    className={`pc-tab-item ${comingSoonTab === "attach" ? "active" : ""}`}
+                    className={getTabStyles("attach", true)}
                     onClick={() => handleComingSoonTab("attach")}
                 >
-                    <div className="pc-tab-divider"></div>
-                    <Paperclip className="w-4 h-4 mr-2" />
-                    Attachments
+                    <Paperclip className="w-4 h-4 mr-2 flex-shrink-0" />
+                    <span>Attachments</span>
                 </button>
             </div>
         </div>

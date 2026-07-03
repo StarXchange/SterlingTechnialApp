@@ -22,12 +22,16 @@ import type {
   PolicySectionsSummary,
   AvailableCalculation,
   RenewalCalculationRequest,
+  PolicyMotorCalculationResponse,
+  PolicyMotorCalculationRequest,
+  PolicyMotorCalculationBreakdown,
+  PolicyMotorVehicleUI,
+  PolicyCalculationSummary,
 } from "../../../types/underwriting"
 import { decryptData } from "../../../utils/encrypt-utils"
-import { SERVER_URL } from "../../../utils/constants" // Import SERVER_URL from constants
+import { SERVER_URL } from "../../../utils/constants"
 
-// Replicating logic from quotationSlice as requested
-const API_BASE_URL = SERVER_URL // Use SERVER_URL from constants
+const API_BASE_URL = SERVER_URL
 
 const getAuthToken = () => {
   try {
@@ -45,24 +49,8 @@ const handleFetchError = async (res: Response) => {
   throw new Error(text || `HTTP error! status: ${res.status}`)
 }
 
-// Logged fetch wrapper for debugging
 const loggedFetch = async (url: string, options: RequestInit = {}) => {
-
-  if (options.body) {
-
-  }
-
   const response = await fetch(url, options)
-
-  // Clone response to read it without consuming the stream
-  const clonedResponse = response.clone()
-  try {
-    const data = await clonedResponse.json()
-   
-  } catch (e) {
-   
-  }
-
   return response
 }
 
@@ -70,16 +58,13 @@ const loggedFetch = async (url: string, options: RequestInit = {}) => {
 // ASYNC THUNKS
 // ============================================================================
 
-// Base URL for Underwriting Service
-const UNDERWRITING_BASE_URL = SERVER_URL // Use SERVER_URL from constants
-
 // Helper Endpoints
 export const getBizShareType = createAsyncThunk<any[], void, { rejectValue: string }>(
   "underwriting/getBizShareType",
   async (_, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/accttype`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/accttype`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -96,7 +81,7 @@ export const getPolBizType = createAsyncThunk<any[], void, { rejectValue: string
   async (_, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/biztype`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/biztype`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -108,13 +93,12 @@ export const getPolBizType = createAsyncThunk<any[], void, { rejectValue: string
   }
 )
 
-// Add getBizSources thunk
 export const getBizSources = createAsyncThunk<any[], void, { rejectValue: string }>(
   "underwriting/getBizSources",
   async (_, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/bizSource`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/bizSource`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -132,7 +116,7 @@ export const getEndorsementTypes = createAsyncThunk<string[], void, { rejectValu
   async (_, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/endorsement/types`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/endorsement/types`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -149,7 +133,7 @@ export const getAdjustmentOptions = createAsyncThunk<any[], void, { rejectValue:
   async (_, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/adjustment-options`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/adjustment-options`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -166,7 +150,7 @@ export const getMotorAdjustmentTypes = createAsyncThunk<any[], void, { rejectVal
   async (_, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/motor/adjustment-types`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/motor/adjustment-types`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -183,7 +167,7 @@ export const getCoinsuranceDistribution = createAsyncThunk<any[], string, { reje
   async (policyNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes/coinsurance/${encodeURIComponent(policyNo)}`, {
+      const response = await fetch(`${API_BASE_URL}/DebitNotes/coinsurance/${encodeURIComponent(policyNo)}`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -200,7 +184,7 @@ export const getOccupations = createAsyncThunk<any[], void, { rejectValue: strin
   async (_, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/occupations`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/occupations`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -216,7 +200,7 @@ export const getBusinessChannels = createAsyncThunk<any[], void, { rejectValue: 
   "underwriting/getBusinessChannels",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await apiCall.get(`${UNDERWRITING_BASE_URL}/PolicyAdmin/Buschannels`)
+      const response = await apiCall.get(`${API_BASE_URL}/PolicyAdmin/Buschannels`)
       return response.data
     } catch (error: any) {
       return rejectWithValue(error.message || "Failed to fetch business channels")
@@ -229,10 +213,9 @@ export const getSubChannels = createAsyncThunk<any[], string | undefined, { reje
   async (branchId, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // If branchId is provided, append it to the query string
       const url = branchId
-        ? `${UNDERWRITING_BASE_URL}/PolicyAdmin/Subchannel?branchId=${branchId}`
-        : `${UNDERWRITING_BASE_URL}/PolicyAdmin/Subchannel`
+        ? `${API_BASE_URL}/PolicyAdmin/Subchannel?branchId=${branchId}`
+        : `${API_BASE_URL}/PolicyAdmin/Subchannel`
 
       const response = await fetch(url, {
         method: "GET",
@@ -251,15 +234,12 @@ export const getSubriskFields = createAsyncThunk<any[], string, { rejectValue: s
   async (riskID, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-   
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/subriskfieldsv2/${riskID}`, {
+      const response = await fetch(`${API_BASE_URL}/subriskfieldsv2/${riskID}`, {
         method: "GET",
         headers: { accept: "*/*", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
-
       if (!response.ok) await handleFetchError(response)
       const data = await response.json()
-    
       return data
     } catch (error) {
       return rejectWithValue(error instanceof Error ? error.message : "Failed to fetch sub-risk fields")
@@ -280,29 +260,19 @@ export const fetchPolicies = createAsyncThunk<
   { rejectValue: string }
 >("underwriting/fetchPolicies", async (args, { rejectWithValue }) => {
   try {
-    const AUTH_TOKEN = getAuthToken();
-
-
+    const AUTH_TOKEN = getAuthToken()
     const { page = 1, pageSize = 50, sortBy = "TransDate", sortDirection = "DESC", riskClass = "" } = args
-    let url = `${UNDERWRITING_BASE_URL}/PolicyAdmin?page=${page}&pageSize=${pageSize}&sortBy=${sortBy}&sortDirection=${sortDirection}`
-
-
+    let url = `${API_BASE_URL}/PolicyAdmin?page=${page}&pageSize=${pageSize}&sortBy=${sortBy}&sortDirection=${sortDirection}`
 
     const response = await fetch(url, {
       method: "GET",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
     })
 
-
-
     if (!response.ok) await handleFetchError(response)
     const data = await response.json()
-
-
-
     return data as PolicyPaginationResponse
   } catch (error) {
-
     return rejectWithValue(error instanceof Error ? error.message : "Failed to fetch policies")
   }
 })
@@ -313,11 +283,10 @@ export const getPolicyByNumber = createAsyncThunk<Policy, string, { rejectValue:
   async (policyNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}?proposalNo=${encodeURIComponent(policyNo)}`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}?proposalNo=${encodeURIComponent(policyNo)}`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
-
       if (!response.ok) await handleFetchError(response)
       const data = await response.json()
       return data as Policy
@@ -333,12 +302,11 @@ export const createPolicy = createAsyncThunk<Policy, CreatePolicyRequest, { reje
   async (policyData, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin`, {
         method: "POST",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify(policyData),
       })
-
       if (!response.ok) await handleFetchError(response)
       const data = await response.json()
       return data as Policy
@@ -353,9 +321,8 @@ export const updatePolicy = createAsyncThunk(
   async ({ proposalNo, policyData }: { proposalNo: string; policyData: UpdatePolicyRequest }, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      
       const response = await axios.put(
-        `${UNDERWRITING_BASE_URL}/PolicyAdmin/${proposalNo}/renew`,
+        `${API_BASE_URL}/PolicyAdmin/${proposalNo}/renew`,
         {
           branchID: policyData.branchID,
           partyID: policyData.partyID,
@@ -387,7 +354,6 @@ export const updatePolicy = createAsyncThunk(
           } 
         }
       )
-      
       return response.data
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.errorMessage || 'Failed to renew policy')
@@ -401,11 +367,10 @@ export const deletePolicy = createAsyncThunk<string, string, { rejectValue: stri
   async (policyNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}?proposalNo=${encodeURIComponent(policyNo)}`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}?proposalNo=${encodeURIComponent(policyNo)}`, {
         method: "DELETE",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
-
       if (!response.ok) await handleFetchError(response)
       return policyNo
     } catch (error) {
@@ -420,8 +385,7 @@ export const renewPolicy = createAsyncThunk<any, { policyNo: string; payload: an
   async ({ policyNo, payload }, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // PUT /api/PolicyAdmin/{policyNo}/renew
-      const response = await loggedFetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/renew`, {
+      const response = await loggedFetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/renew`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -443,17 +407,16 @@ export const renewPolicy = createAsyncThunk<any, { policyNo: string; payload: an
 // 1. Calculate Risk Items
 export const calculatePolicyRiskItems = createAsyncThunk<
   CalculatePolicyRiskItemsResponse,
-  { subRisk?: string; riskItems: PolicyRiskItemUI[]; proportionRate?: number }, // Adjusted payload type to match likely usage
+  { subRisk?: string; riskItems: PolicyRiskItemUI[]; proportionRate?: number },
   { rejectValue: string }
 >("underwriting/calculateRiskItems", async (data, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/calculate/risk-items`, {
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/calculate/risk-items`, {
       method: "POST",
       headers: { accept: "application/json", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(data),
     })
-
     if (!response.ok) await handleFetchError(response)
     const resData = await response.json()
     return resData as CalculatePolicyRiskItemsResponse
@@ -462,7 +425,7 @@ export const calculatePolicyRiskItems = createAsyncThunk<
   }
 })
 
-// 2. Calculate Section Aggregate (Single Section)
+// 2. Calculate Section Aggregate
 export const calculatePolicySectionAggregate = createAsyncThunk<
   PolicyAggregateTotals,
   PolicySection,
@@ -470,12 +433,11 @@ export const calculatePolicySectionAggregate = createAsyncThunk<
 >("underwriting/calculateSectionAggregate", async (section, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/calculate/section-aggregate`, {
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/calculate/section-aggregate`, {
       method: "POST",
       headers: { accept: "text/json", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(section),
     })
-
     if (!response.ok) await handleFetchError(response)
     const data = await response.json()
     return data as PolicyAggregateTotals
@@ -484,22 +446,21 @@ export const calculatePolicySectionAggregate = createAsyncThunk<
   }
 })
 
-// 3. Calculate Section Adjustment (Policy)
+// 3. Calculate Section Adjustment
 export const calculatePolicySectionAdjustment = createAsyncThunk<
   PolicyAdjustmentCalculations,
-  { aggregatePremium: number } & PolicyAdjustments, // Use PolicyAdjustments from types/underwriting
+  { aggregatePremium: number } & PolicyAdjustments,
   { rejectValue: string }
 >(
   "underwriting/calculateSectionAdjustment",
   async (payload, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/calculate/section-adjustments`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/calculate/section-adjustments`, {
         method: "POST",
         headers: { accept: "text/json", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
-
       if (!response.ok) await handleFetchError(response)
       const data = await response.json()
       return data as PolicyAdjustmentCalculations
@@ -509,8 +470,6 @@ export const calculatePolicySectionAdjustment = createAsyncThunk<
   },
 )
 
-
-
 // 6. Complete Calculation & Save
 export const calculatePolicyComplete = createAsyncThunk<
   CompletePolicyCalculationResponse,
@@ -519,12 +478,11 @@ export const calculatePolicyComplete = createAsyncThunk<
 >("underwriting/calculateComplete", async ({ policyNo, calculationData }, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    const response = await loggedFetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculate/fire/complete`, {
+    const response = await loggedFetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculate/fire/complete`, {
       method: "POST",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(calculationData),
     })
-
     if (!response.ok) await handleFetchError(response)
     const data = await response.json()
     return data as CompletePolicyCalculationResponse
@@ -541,13 +499,11 @@ export const calculateAdditionalPolicy = createAsyncThunk<
 >("underwriting/calculateAdditional", async ({ policyNo, calculationData }, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    // POST /api/PolicyAdmin/{policyNo}/calculations/fire/additional
-    const response = await loggedFetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/fire/additional`, {
+    const response = await loggedFetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/fire/additional`, {
       method: "POST",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(calculationData),
     })
-
     if (!response.ok) await handleFetchError(response)
     const data = await response.json()
     return data as CompletePolicyCalculationResponse
@@ -563,13 +519,11 @@ export const recalculatePolicyComplete = createAsyncThunk<
 >("underwriting/recalculateComplete", async ({ policyNo, detailID, calculationData }, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    // PUT /api/PolicyAdmin/calculations/fire/{detailID}
-    const response = await loggedFetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/calculations/fire/${detailID}`, {
+    const response = await loggedFetch(`${API_BASE_URL}/PolicyAdmin/calculations/fire/${detailID}`, {
       method: "PUT",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(calculationData),
     })
-
     if (!response.ok) await handleFetchError(response)
     const data = await response.json()
     return data as CompletePolicyCalculationResponse
@@ -586,12 +540,10 @@ export const getPolicyCalculationBreakdown = createAsyncThunk<
 >("underwriting/getCalculationBreakdown", async ({ policyNo, detailID }, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    // GET /api/PolicyAdmin/{policyNo}/calculations/fire/{detailID}/breakdown
-    const response = await loggedFetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/fire/${detailID}/breakdown`, {
+    const response = await loggedFetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/fire/${detailID}/breakdown`, {
       method: "GET",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
     })
-
     if (!response.ok) await handleFetchError(response)
     const data = await response.json()
     return data as PolicyCalculationBreakdown
@@ -609,8 +561,8 @@ export const calculatePolicyMultiSectionAggregate = createAsyncThunk<
   "underwriting/calculateMultiSectionAggregate",
   async (payload, { rejectWithValue }) => {
     try {
-      const AUTH_TOKEN = getAuthToken();
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/calculate/aggregate-adjusted-sections`, {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/calculate/aggregate-adjusted-sections`, {
         method: "POST",
         headers: { accept: "text/json", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -633,8 +585,8 @@ export const applyPolicyAdjustments = createAsyncThunk<
   "underwriting/applyPolicyAdjustments",
   async (payload, { rejectWithValue }) => {
     try {
-      const AUTH_TOKEN = getAuthToken();
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/calculate/proposal-adjustments`, {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/calculate/proposal-adjustments`, {
         method: "POST",
         headers: { accept: "text/json", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -657,8 +609,8 @@ export const calculatePolicyProRata = createAsyncThunk<
   "underwriting/calculateProRata",
   async (payload, { rejectWithValue }) => {
     try {
-      const AUTH_TOKEN = getAuthToken();
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/calculate/pro-rata`, {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/calculate/pro-rata`, {
         method: "POST",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -681,9 +633,8 @@ export const reverseEndorsement = createAsyncThunk<
   "underwriting/reverseEndorsement",
   async ({ policyNo, payload }, { rejectWithValue }) => {
     try {
-      const AUTH_TOKEN = getAuthToken();
-      // POST /api/PolicyAdmin/{proposalNo}/endorsement/reversal
-      const response = await loggedFetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/endorsement/reversal`, {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await loggedFetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/endorsement/reversal`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -709,7 +660,7 @@ export const calculateMotorPolicyComplete = createAsyncThunk<
 >("underwriting/calculateMotorComplete", async ({ policyNo, calculationData }, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculate/motor/complete`, {
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculate/motor/complete`, {
       method: "POST",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(calculationData),
@@ -729,7 +680,7 @@ export const recalculateMotorPolicyComplete = createAsyncThunk<
 >("underwriting/recalculateMotorComplete", async ({ policyNo, calculationData }, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculate/motor/complete`, {
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculate/motor/complete`, {
       method: "PUT",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(calculationData),
@@ -749,7 +700,7 @@ export const getMotorPolicyCalculationBreakdown = createAsyncThunk<
 >("underwriting/getMotorCalculationBreakdown", async (policyNo, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/motor/calculation/breakdown`, {
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/motor/calculation/breakdown`, {
       method: "GET",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
     })
@@ -761,13 +712,111 @@ export const getMotorPolicyCalculationBreakdown = createAsyncThunk<
   }
 })
 
+// Add these thunks to your underwriting slice
+
+// 1. Get all motor calculations for a policy
+export const getMotorCalculations = createAsyncThunk<
+  PolicyMotorCalculationSummary[],
+  string,
+  { rejectValue: string }
+>("underwriting/getMotorCalculations", async (proposalNo, { rejectWithValue }) => {
+  try {
+    const AUTH_TOKEN = getAuthToken()
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(proposalNo)}/calculations/motor`, {
+      method: "GET",
+      headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
+    })
+    if (!response.ok) await handleFetchError(response)
+    const data = await response.json()
+    return data as PolicyMotorCalculationSummary[]
+  } catch (error) {
+    return rejectWithValue(error instanceof Error ? error.message : "Failed to fetch motor calculations")
+  }
+})
+
+// 2. Get a specific motor calculation breakdown by detailID
+export const getMotorCalculationBreakdownByDetailID = createAsyncThunk<
+  PolicyMotorCalculationBreakdown,
+  { proposalNo: string; detailID: string },
+  { rejectValue: string }
+>("underwriting/getMotorCalculationBreakdownByDetailID", async ({ proposalNo, detailID }, { rejectWithValue }) => {
+  try {
+    const AUTH_TOKEN = getAuthToken()
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(proposalNo)}/calculations/motor/${detailID}/breakdown`, {
+      method: "GET",
+      headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
+    })
+    if (!response.ok) await handleFetchError(response)
+    const data = await response.json()
+    return data as PolicyMotorCalculationBreakdown
+  } catch (error) {
+    return rejectWithValue(error instanceof Error ? error.message : "Failed to fetch motor calculation breakdown")
+  }
+})
+
+// 3. Create additional motor calculation
+export const createAdditionalMotorCalculation = createAsyncThunk<
+  PolicyMotorCalculationResponse,
+  { proposalNo: string; calculationData: PolicyMotorCalculationRequest },
+  { rejectValue: string }
+>("underwriting/createAdditionalMotorCalculation", async ({ proposalNo, calculationData }, { rejectWithValue }) => {
+  try {
+    const AUTH_TOKEN = getAuthToken()
+    // Ensure proposalNo is in the body
+    const payload = {
+      ...calculationData,
+      proposalNo: proposalNo,
+    }
+    
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(proposalNo)}/calculations/motor/additional`, {
+      method: "POST",
+      headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+    if (!response.ok) await handleFetchError(response)
+    const data = await response.json()
+    return data as PolicyMotorCalculationResponse
+  } catch (error) {
+    return rejectWithValue(error instanceof Error ? error.message : "Failed to create additional motor calculation")
+  }
+})
+
+// 4. Update/recalculate a specific motor calculation by detailID
+export const updateMotorCalculation = createAsyncThunk<
+  PolicyMotorCalculationResponse,
+  { detailID: string; calculationData: PolicyMotorCalculationRequest },
+  { rejectValue: string }
+>("underwriting/updateMotorCalculation", async ({ detailID, calculationData }, { rejectWithValue }) => {
+  try {
+    const AUTH_TOKEN = getAuthToken()
+    // The request body should contain proposalNo, not policyNo
+    // Make sure calculationData has proposalNo field
+    const payload = {
+      ...calculationData,
+      // Ensure proposalNo is present
+      proposalNo: calculationData.proposalNo || calculationData.policyNo,
+    }
+    
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/calculations/motor/${detailID}`, {
+      method: "PUT",
+      headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+    if (!response.ok) await handleFetchError(response)
+    const data = await response.json()
+    return data as PolicyMotorCalculationResponse
+  } catch (error) {
+    return rejectWithValue(error instanceof Error ? error.message : "Failed to update motor calculation")
+  }
+})
+
+// Motor step calculations
 export const calculateMotorBasicPremium = createAsyncThunk(
   "underwriting/calculateMotorBasicPremium",
   async (payload: any, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // /Quotation/motor/calculate/step1-basic-premium -> /api/PolicyAdmin/motor/calculate/step1-basic-premium
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/motor/calculate/step1-basic-premium`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/motor/calculate/step1-basic-premium`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${AUTH_TOKEN}` },
         body: JSON.stringify(payload),
@@ -785,7 +834,7 @@ export const applyMotorDiscounts = createAsyncThunk(
   async (payload: any, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/motor/calculate/step2-apply-discounts`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/motor/calculate/step2-apply-discounts`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${AUTH_TOKEN}` },
         body: JSON.stringify(payload),
@@ -803,7 +852,7 @@ export const applyMotorLoadings = createAsyncThunk(
   async (payload: any, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/motor/calculate/step3-apply-loadings`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/motor/calculate/step3-apply-loadings`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${AUTH_TOKEN}` },
         body: JSON.stringify(payload),
@@ -821,7 +870,7 @@ export const calculateMotorFinalPremium = createAsyncThunk(
   async (payload: any, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/motor/calculate/step4-final-premium`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/motor/calculate/step4-final-premium`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${AUTH_TOKEN}` },
         body: JSON.stringify(payload),
@@ -839,7 +888,7 @@ export const aggregateMotorVehicles = createAsyncThunk(
   async (payload: any, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/motor/calculate/step5-aggregate-vehicles`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/motor/calculate/step5-aggregate-vehicles`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${AUTH_TOKEN}` },
         body: JSON.stringify(payload),
@@ -857,7 +906,7 @@ export const applyMotorProposalAdjustments = createAsyncThunk(
   async (payload: any, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/motor/calculate/step6-proposal-adjustments`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/motor/calculate/step6-proposal-adjustments`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${AUTH_TOKEN}` },
         body: JSON.stringify(payload),
@@ -875,7 +924,7 @@ export const calculateMotorFinal = createAsyncThunk(
   async (payload: any, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/motor/calculate/step7-final-calculation`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/motor/calculate/step7-final-calculation`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${AUTH_TOKEN}` },
         body: JSON.stringify(payload),
@@ -888,6 +937,59 @@ export const calculateMotorFinal = createAsyncThunk(
   }
 )
 
+export const calculateAndSaveMotor = createAsyncThunk(
+  "underwriting/calculateAndSaveMotor",
+  async ({ policyNo, calculationData }: { policyNo: string; calculationData: any }, { rejectWithValue }) => {
+    try {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${policyNo}/calculate/motor/complete`, {
+        method: "POST",
+        headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify(calculationData),
+      })
+      if (!response.ok) await handleFetchError(response)
+      return await response.json()
+    } catch (error) {
+      return rejectWithValue(error instanceof Error ? error.message : "Failed to calculate and save motor")
+    }
+  }
+)
+
+export const recalculateMotor = createAsyncThunk(
+  "underwriting/recalculateMotor",
+  async ({ policyNo, calculationData }: { policyNo: string; calculationData: any }, { rejectWithValue }) => {
+    try {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${policyNo}/calculate/motor/complete`, {
+        method: "PUT",
+        headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify(calculationData),
+      })
+      if (!response.ok) await handleFetchError(response)
+      return await response.json()
+    } catch (error) {
+      return rejectWithValue(error instanceof Error ? error.message : "Failed to recalculate motor")
+    }
+  }
+)
+
+export const getMotorCalculationBreakdown = createAsyncThunk(
+  "underwriting/getMotorCalculationBreakdown",
+  async (policyNo: string, { rejectWithValue }) => {
+    try {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${policyNo}/motor/calculation/breakdown`, {
+        method: "GET",
+        headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
+      })
+      if (!response.ok) await handleFetchError(response)
+      return await response.json()
+    } catch (error) {
+      return rejectWithValue(error instanceof Error ? error.message : "Failed to get motor breakdown")
+    }
+  }
+)
+
 // Fetch Policy Endorsements
 export const getPolicyEndorsements = createAsyncThunk<
   any[],
@@ -896,23 +998,17 @@ export const getPolicyEndorsements = createAsyncThunk<
 >("underwriting/getPolicyEndorsements", async (policyNo, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    const response = await loggedFetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/endorsements`, {
+    const response = await loggedFetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/endorsements`, {
       method: "GET",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
     })
-
-    // If 404, return empty array (no endorsements found)
     if (response.status === 404) {
       return []
     }
-
     if (!response.ok) await handleFetchError(response)
     const data = await response.json()
-
-    // Ensure we always return an array
     return Array.isArray(data) ? data : []
   } catch (error) {
-    // Return empty array on error instead of rejecting
     console.warn("Failed to fetch endorsements:", error)
     return []
   }
@@ -924,9 +1020,11 @@ export const calculateEndorsementFire = createAsyncThunk<
   { policyNo: string; endorsementData: any },
   { rejectValue: string }
 >("underwriting/calculateEndorsementFire", async ({ policyNo, endorsementData }, { rejectWithValue }) => {
+  console.log(endorsementData);
+  
   try {
     const AUTH_TOKEN = getAuthToken()
-    const response = await loggedFetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/endorsement/fire`, {
+    const response = await loggedFetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/endorsement/fire`, {
       method: "POST",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(endorsementData),
@@ -939,21 +1037,17 @@ export const calculateEndorsementFire = createAsyncThunk<
   }
 })
 
-
-
-// ============================================================================
-// INITIAL STATE & DUMMY DATA
-// 11. Get Current Calculation
+// Get Current Calculation
 export const getPolicyCurrentCalculation = createAsyncThunk<
   CompletePolicyCalculationResponse,
-  string, // policyNo
+  string,
   { rejectValue: string }
 >(
   "underwriting/getPolicyCurrentCalculation",
   async (policyNo, { rejectWithValue }) => {
     try {
-      const AUTH_TOKEN = getAuthToken();
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${policyNo}/calculation/current`, {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${policyNo}/calculation/current`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -966,7 +1060,7 @@ export const getPolicyCurrentCalculation = createAsyncThunk<
   },
 )
 
-// 11.2 Get Sections Summary (missed in original file)
+// Get Sections Summary
 export const getSectionCalculationSummary = createAsyncThunk<
   PolicySectionsSummary,
   string,
@@ -976,7 +1070,7 @@ export const getSectionCalculationSummary = createAsyncThunk<
   async (policyNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculation/sections/summary`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculation/sections/summary`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -989,19 +1083,17 @@ export const getSectionCalculationSummary = createAsyncThunk<
   },
 )
 
-
-// 12. Fetch Policy Calculations List
+// Fetch Policy Calculations List
 export const fetchPolicyCalculations = createAsyncThunk<
   PolicyCalculationSummary[],
-  string, // policyNo
+  string,
   { rejectValue: string }
 >(
   "underwriting/fetchPolicyCalculations",
   async (policyNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // GET /api/PolicyAdmin/{policyNo}/calculations/fire
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/fire`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/fire`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -1014,26 +1106,21 @@ export const fetchPolicyCalculations = createAsyncThunk<
   },
 )
 
-
-// 12. Fetch Policy Report (Print)
+// Fetch Policy Report (Print)
 export const fetchPolicyReport = createAsyncThunk<string, string, { rejectValue: string }>(
   "underwriting/fetchPolicyReport",
   async (policyNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // Assuming endpoint is similar to quote logic, possibly /Quotation/print/{policyNo}
-      // Or /Quotation/report/{policyNo}
-      // Based on typical patterns:
       const response = await fetch(`${API_BASE_URL}/Report/print/${policyNo}`, {
         method: "GET",
         headers: {
-          accept: "application/json", // Expecting base64 string or URL
+          accept: "application/json",
           Authorization: `Bearer ${AUTH_TOKEN}`,
         },
       })
-
       if (!response.ok) await handleFetchError(response)
-      const data = await response.text() // Usually returns base64 string directly
+      const data = await response.text()
       return data
     } catch (error) {
       return rejectWithValue(error instanceof Error ? error.message : "Failed to fetch policy report")
@@ -1050,16 +1137,13 @@ export const fetchDebitNotes = createAsyncThunk<any[], string, { rejectValue: st
   async (policyNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // TEMPORARY: Fetch all debit notes and filter locally
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes?PolicyNo=${encodeURIComponent(policyNo)}`, {
+      const response = await fetch(`${API_BASE_URL}/DebitNotes?PolicyNo=${encodeURIComponent(policyNo)}`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
       if (!response.ok) await handleFetchError(response)
       const data = await response.json()
-
-      // Return items from paginated response
-      return data.items || [];
+      return data.items || []
     } catch (error) {
       return rejectWithValue(error instanceof Error ? error.message : "Failed to fetch debit notes")
     }
@@ -1071,8 +1155,7 @@ export const getDebitNoteMapping = createAsyncThunk<any, { policyNo: string; det
   async ({ policyNo, detailID }, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // GET /api/DebitNotes/map-policy/{policyNo}?detailID={detailID}
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes/map-policy/${encodeURIComponent(policyNo)}?detailID=${detailID}`, {
+      const response = await fetch(`${API_BASE_URL}/DebitNotes/map-policy/${encodeURIComponent(policyNo)}?detailID=${detailID}`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -1089,8 +1172,7 @@ export const createDebitNote = createAsyncThunk<any, any, { rejectValue: string 
   async (noteData, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // POST /api/DebitNotes
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes`, {
+      const response = await fetch(`${API_BASE_URL}/DebitNotes`, {
         method: "POST",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify(noteData),
@@ -1108,7 +1190,7 @@ export const fetchDebitNoteById = createAsyncThunk<any, string, { rejectValue: s
   async (dncnNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes/${encodeURIComponent(dncnNo)}`, {
+      const response = await fetch(`${API_BASE_URL}/DebitNotes/${encodeURIComponent(dncnNo)}`, {
         method: "GET",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
@@ -1125,7 +1207,7 @@ export const updateDebitNote = createAsyncThunk<any, { dncnNo: string; noteData:
   async ({ dncnNo, noteData }, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes/${encodeURIComponent(dncnNo)}`, {
+      const response = await fetch(`${API_BASE_URL}/DebitNotes/${encodeURIComponent(dncnNo)}`, {
         method: "PUT",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify(noteData),
@@ -1143,12 +1225,12 @@ export const deleteDebitNote = createAsyncThunk<any, string, { rejectValue: stri
   async (dncnNo, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes/${encodeURIComponent(dncnNo)}`, {
+      const response = await fetch(`${API_BASE_URL}/DebitNotes/${encodeURIComponent(dncnNo)}`, {
         method: "DELETE",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
       })
       if (!response.ok) await handleFetchError(response)
-      return { dncnNo } // Return the deleted ID for state update
+      return { dncnNo }
     } catch (error) {
       return rejectWithValue(error instanceof Error ? error.message : "Failed to delete debit note")
     }
@@ -1160,8 +1242,7 @@ export const recalculateDebitNote = createAsyncThunk<any, any, { rejectValue: st
   async (noteData, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // POST /api/DebitNotes/recalculate
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes/recalculate`, {
+      const response = await fetch(`${API_BASE_URL}/DebitNotes/recalculate`, {
         method: "POST",
         headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
         body: JSON.stringify(noteData),
@@ -1182,8 +1263,8 @@ export const calculateCoinsurance = createAsyncThunk<
   "underwriting/calculateCoinsurance",
   async (payload, { rejectWithValue }) => {
     try {
-      const AUTH_TOKEN = getAuthToken();
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/DebitNotes/calculatecoinsurance`, {
+      const AUTH_TOKEN = getAuthToken()
+      const response = await fetch(`${API_BASE_URL}/DebitNotes/calculatecoinsurance`, {
         method: "POST",
         headers: {
           accept: "text/plain",
@@ -1191,76 +1272,14 @@ export const calculateCoinsurance = createAsyncThunk<
           "Content-Type": "application/json"
         },
         body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) await handleFetchError(response);
-      return await response.json();
+      })
+      if (!response.ok) await handleFetchError(response)
+      return await response.json()
     } catch (error) {
-      return rejectWithValue(error instanceof Error ? error.message : "Failed to calculate coinsurance");
+      return rejectWithValue(error instanceof Error ? error.message : "Failed to calculate coinsurance")
     }
   }
 )
-
-
-
-
-
-
-
-
-export const calculateAndSaveMotor = createAsyncThunk(
-  "underwriting/calculateAndSaveMotor",
-  async ({ policyNo, calculationData }: { policyNo: string; calculationData: any }, { rejectWithValue }) => {
-    try {
-      const AUTH_TOKEN = getAuthToken();
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${policyNo}/calculate/motor/complete`, {
-        method: "POST",
-        headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
-        body: JSON.stringify(calculationData),
-      });
-      if (!response.ok) await handleFetchError(response);
-      return await response.json();
-    } catch (error) {
-      return rejectWithValue(error instanceof Error ? error.message : "Failed to calculate and save motor");
-    }
-  }
-);
-
-export const recalculateMotor = createAsyncThunk(
-  "underwriting/recalculateMotor",
-  async ({ policyNo, calculationData }: { policyNo: string; calculationData: any }, { rejectWithValue }) => {
-    try {
-      const AUTH_TOKEN = getAuthToken();
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${policyNo}/calculate/motor/complete`, {
-        method: "PUT",
-        headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
-        body: JSON.stringify(calculationData),
-      });
-      if (!response.ok) await handleFetchError(response);
-      return await response.json();
-    } catch (error) {
-      return rejectWithValue(error instanceof Error ? error.message : "Failed to recalculate motor");
-    }
-  }
-);
-
-export const getMotorCalculationBreakdown = createAsyncThunk(
-  "underwriting/getMotorCalculationBreakdown",
-  async (policyNo: string, { rejectWithValue }) => {
-    try {
-      const AUTH_TOKEN = getAuthToken();
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${policyNo}/motor/calculation/breakdown`, {
-        method: "GET",
-        headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
-      });
-      if (!response.ok) await handleFetchError(response);
-      return await response.json();
-    } catch (error) {
-      return rejectWithValue(error instanceof Error ? error.message : "Failed to get motor breakdown");
-    }
-  }
-);
-
 
 // ============================================================================
 // RENEWALS
@@ -1273,14 +1292,10 @@ export const getPreviousPolicyFireCalculationBreakdown = createAsyncThunk<
 >("underwriting/getPreviousPolicyFireCalculationBreakdown", async ({ policyNo, detailID }, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    let url = `${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/fire/${detailID}/breakdown`
-    // If detailID is not provided, we might fallback or error, but type definition says detailID is optional?
-    // Actually, for renewal list item click, detailID IS provided.
-    // If detailID is undefined, fallback to standard breakdown?
+    let url = `${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/fire/${detailID}/breakdown`
     if (!detailID) {
-      url = `${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculation/breakdown`
+      url = `${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculation/breakdown`
     }
-
     const response = await fetch(url, {
       method: "GET",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
@@ -1295,13 +1310,12 @@ export const getPreviousPolicyFireCalculationBreakdown = createAsyncThunk<
 
 export const getRenewalAvailableCalculations = createAsyncThunk<
   AvailableCalculation[],
-  string, // originalPolicyNo
+  string,
   { rejectValue: string }
 >("underwriting/getRenewalAvailableCalculations", async (originalPolicyNo, { rejectWithValue }) => {
   try {
     const AUTH_TOKEN = getAuthToken()
-    // GET /api/PolicyAdmin/{originalPolicyNo}/renewal/available-calculations
-    const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(originalPolicyNo)}/renewal/available-calculations`, {
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(originalPolicyNo)}/renewal/available-calculations`, {
       method: "GET",
       headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
     })
@@ -1313,13 +1327,88 @@ export const getRenewalAvailableCalculations = createAsyncThunk<
   }
 })
 
+export const getRenewableSections = createAsyncThunk<
+  any[],
+  { policyNo: string; riskClass: string; detailID: string },
+  { rejectValue: string }
+>("underwriting/getRenewableSections", async ({ policyNo, riskClass, detailID }, { rejectWithValue }) => {
+  try {
+    const AUTH_TOKEN = getAuthToken()
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/${encodeURIComponent(riskClass)}/${encodeURIComponent(detailID)}/renewable-sections`, {
+      method: "GET",
+      headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}` },
+    })
+    if (!response.ok) await handleFetchError(response)
+    const data = await response.json()
+    return data
+  } catch (error) {
+    return rejectWithValue(error instanceof Error ? error.message : "Failed to fetch renewable sections")
+  }
+})
+
+export const renewPolicySections = createAsyncThunk<
+  any,
+  { policyNo: string; riskClass: string; detailID: string; selectedSectionTokens: string[]; renewedBy?: string; remarks?: string },
+  { rejectValue: string }
+>("underwriting/renewPolicySections", async ({ policyNo, riskClass, detailID, selectedSectionTokens, renewedBy = "System", remarks = "" }, { rejectWithValue }) => {
+  console.log("🌵🌵🌵🌵🌵",JSON.stringify({ selectedSectionTokens, renewedBy, remarks }));
+  
+  try {
+    const AUTH_TOKEN = getAuthToken()
+    const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(policyNo)}/calculations/${encodeURIComponent(riskClass)}/${encodeURIComponent(detailID)}/renew`, {
+      method: "POST",
+      headers: { accept: "text/plain", Authorization: `Bearer ${AUTH_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ selectedSectionTokens, renewedBy, remarks }),
+    })
+    if (!response.ok) await handleFetchError(response)
+    const data = await response.json()
+    return data
+  } catch (error) {
+    return rejectWithValue(error instanceof Error ? error.message : "Failed to renew policy sections")
+  }
+})
+
+export const convertMotorCalculationToVehicles = (
+  calculationResponse: any
+): PolicyMotorVehicleUI[] => {
+  // Debug logging
+  console.log("convertMotorCalculationToVehicles input:", calculationResponse);
+  
+  // Try both field names
+  let vehicles = calculationResponse?.vehicleCalculations || calculationResponse?.calculatedVehicles;
+  
+  if (!vehicles) {
+    // Try checking if the response itself is the vehicles array
+    if (Array.isArray(calculationResponse)) {
+      vehicles = calculationResponse;
+    } else {
+      console.log("No vehicles found in response");
+      return [];
+    }
+  }
+  
+  if (!Array.isArray(vehicles)) {
+    console.log("vehicles is not an array:", vehicles);
+    return [];
+  }
+  
+  console.log(`Converting ${vehicles.length} vehicles`);
+  
+  return vehicles.map((vehicle, index) => ({
+    ...vehicle,
+    uiId: vehicle.itemNo ? `vehicle-${vehicle.itemNo}` : `vehicle-${index}`,
+    _collapsed: false,
+    _showDetails: false
+  }))
+}
+
+
 export const calculateRenewalFire = createAsyncThunk(
   "underwriting/calculateRenewalFire",
   async ({ proposalNo, calculationData }: { proposalNo: string; calculationData: RenewalCalculationRequest }, { rejectWithValue }) => {
     try {
       const AUTH_TOKEN = getAuthToken()
-      // POST /api/PolicyAdmin/{proposalNo}/calculations/fire/renewal
-      const response = await fetch(`${UNDERWRITING_BASE_URL}/PolicyAdmin/${encodeURIComponent(proposalNo)}/calculations/fire/renewal`, {
+      const response = await fetch(`${API_BASE_URL}/PolicyAdmin/${encodeURIComponent(proposalNo)}/calculations/fire/renewal`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${AUTH_TOKEN}` },
         body: JSON.stringify(calculationData),
@@ -1333,79 +1422,8 @@ export const calculateRenewalFire = createAsyncThunk(
 )
 
 // ============================================================================
-
-const DUMMY_PRODUCTS = [
-  { value: "1", label: "STANDARD FIRE POLICY" },
-  { value: "2", label: "PRIVATE DWELLING FIRE & SPECIAL PERILS" },
-  // ... (keeping shortened for brevity if desired, but good to have)
-  { value: "3", label: "PRIVATE DWELLING HOUSE HOLDERS/OWNER BETTER HOME GUARD" },
-  { value: "4", label: "BUSINESS FIRE & SPECIAL PERILS" },
-  { value: "5", label: "BUSINESS FIRE & SPECIAL PERILS - DECLARATION POLICY" },
-  { value: "6", label: "FIRE CONSEQUENTIAL LOSS" },
-  { value: "7", label: "COMBINED FIRE & BURGLARY" },
-  { value: "8", label: "TERRORISM & POLITICAL RISKS" },
-]
-
-const DUMMY_BRANCHES = [
-  { value: "ABA", label: "ABA" },
-  { value: "ABUJA", label: "ABUJA" },
-  { value: "HEAD_OFFICE", label: "HEAD OFFICE" },
-  { value: "IKEJA", label: "IKEJA" },
-  { value: "LAGOS_ISLAND", label: "LAGOS ISLAND" },
-]
-
-const DUMMY_AGENTS = [
-  { value: "1", label: "Direct Sales Team" },
-]
-
-const DUMMY_BUSINESS_SOURCE = [
-  { value: "DIRECT", label: "DIRECT" },
-  { value: "BROKERS", label: "BROKERS" },
-]
-
-const DUMMY_BUSINESS_TYPE = [
-  { value: "DIRECT_NO_COIN", label: "DIRECT With OUT COINSURANCE" },
-]
-
-const DUMMY_ACCOUNT_TYPE = [
-  { value: "100_PERCENT", label: "100% Accounting" },
-]
-
-const DUMMY_BUS_CHANNELS = [
-  { value: "LAGOS", label: "LAGOS" },
-]
-
-const DUMMY_SUB_CHANNELS = [
-  { value: "AGENTS", label: "AGENTS" },
-]
-
-const DUMMY_CURRENCY = [
-  { value: "NAIRA", label: "NAIRA" },
-  { value: "USD", label: "USD" },
-]
-
-const DUMMY_OCCUPATIONS = [
-  { value: "RESIDENTIAL", label: "Residential buildings" },
-  { value: "OFFICE", label: "Office buildings" },
-]
-
-const DUMMY_RISK_CLASSIFICATIONS = [
-  { value: "RESIDENTIAL", label: "Residential and office buildings" },
-]
-
-const DUMMY_SECTIONS = [
-  { value: "BUILDING", label: "BUILDING" },
-  { value: "CONTENTS", label: "CONTENTS" },
-]
-
-const DUMMY_RISK_SMI = [
-  { value: "SMI001", label: "Building Structure" },
-]
-
-const DUMMY_MARKETING_STAFFS = [
-  { id: "1", name: "John Smith", email: "john.smith@company.com" },
-]
-
+// INITIAL STATE
+// ============================================================================
 
 const initialState: UnderwritingState = {
   policies: [],
@@ -1416,31 +1434,28 @@ const initialState: UnderwritingState = {
   calculationHistory: [],
   sections: [],
   selectedRiskFilter: null,
-
-
   currentDebitNoteMapping: null,
-  availableCalculations: [], // Added for renewal list
-
-  // Motor State
-  motorVehicles: [],
-  currentMotorCalculation: null,
-  motorCalculationBreakdown: null,
-
-  agents: DUMMY_AGENTS,
-  businessSource: DUMMY_BUSINESS_SOURCE,
-  bizSources: [], // Add this for fetched business sources
-  businessType: DUMMY_BUSINESS_TYPE,
-  accountType: DUMMY_ACCOUNT_TYPE,
-  busChannels: [], // Fetched via API
-  subChannels: [], // Fetched via API
-  currency: DUMMY_CURRENCY,
-  occupations: DUMMY_OCCUPATIONS,
-  riskClassifications: DUMMY_RISK_CLASSIFICATIONS,
-  sectionsList: DUMMY_SECTIONS,
-  riskSMI: DUMMY_RISK_SMI,
+  availableCalculations: [],
+  debitNotes: [],
+  agents: [],
+  businessSource: [],
+  bizSources: [],
+  businessType: [],
+  accountType: [],
+  busChannels: [],
+  subChannels: [],
+  currency: [],
+  occupations: [],
+  riskClassifications: [],
+  sectionsList: [],
+  riskSMI: [],
   adjustmentOptions: null,
   motorAdjustmentOptions: null,
   endorsementTypes: [],
+  motorVehicles: [],
+  currentMotorCalculation: null,
+  motorCalculationHistory: [],
+  motorCalculationBreakdown: null,
   loading: {
     fetchPolicies: false,
     fetchPolicy: false,
@@ -1452,10 +1467,17 @@ const initialState: UnderwritingState = {
     calculateSectionAdjustment: false,
     calculateGeneric: false,
     fetchReport: false,
-
-    // Motor Loading
+    fetchCalculation: false,
+    fetchPolicyReport: false,
+    fetchDebitNotes: false,
+    fetchDebitNoteMapping: false,
+    createDebitNote: false,
     calculateMotor: false,
     fetchMotorCalculation: false,
+    fetchMotorCalculations: false,
+    fetchMotorCalculationBreakdown: false,
+    
+    
   },
   success: {
     createPolicy: false,
@@ -1464,8 +1486,8 @@ const initialState: UnderwritingState = {
     calculateRiskItems: false,
     calculateGeneric: false,
     fetchReport: false,
-
-    // Motor Success
+    fetchPolicyReport: false,
+    createDebitNote: false,
     calculateMotor: false,
   },
   error: {
@@ -1479,10 +1501,15 @@ const initialState: UnderwritingState = {
     calculateSectionAdjustment: null,
     calculateGeneric: null,
     fetchReport: null,
-
-    // Motor Errors
+    fetchCalculation: null,
+    fetchPolicyReport: null,
+    fetchDebitNotes: null,
+    fetchDebitNoteMapping: null,
+    createDebitNote: null,
     calculateMotor: null,
     fetchMotorCalculation: null,
+    fetchMotorCalculations: null,
+    fetchMotorCalculationBreakdown: null,
   },
   pagination: {
     page: 1,
@@ -1496,7 +1523,6 @@ const initialState: UnderwritingState = {
   activeTab: "overview",
 }
 
-
 const underwritingSlice = createSlice({
   name: "underwriting",
   initialState,
@@ -1509,7 +1535,6 @@ const underwritingSlice = createSlice({
     },
     setCurrentPolicy: (state, action: PayloadAction<Policy | null>) => {
       state.currentPolicy = action.payload
-      // Reset generic and motor states when switching policy
       state.currentCalculation = null
       state.calculationBreakdown = null
       state.currentMotorCalculation = null
@@ -1525,30 +1550,32 @@ const underwritingSlice = createSlice({
     setCurrentCalculation: (state, action: PayloadAction<CompletePolicyCalculationResponse | null>) => {
       state.currentCalculation = action.payload
     },
+    setCurrentMotorCalculation: (state, action: PayloadAction<PolicyMotorCalculationResponse | null>) => {
+      state.currentMotorCalculation = action.payload
+    },
     setCalculationBreakdown: (state, action: PayloadAction<PolicyCalculationBreakdown | null>) => {
       state.calculationBreakdown = action.payload
     },
     setSectionsSummary: (state, action: PayloadAction<PolicySectionsSummary | null>) => {
       state.sectionsSummary = action.payload
     },
-    // Motor Reducers
     setMotorVehicles: (state, action: PayloadAction<PolicyMotorVehicleUI[]>) => {
       state.motorVehicles = action.payload
     },
     addMotorVehicle: (state, action: PayloadAction<PolicyMotorVehicleUI>) => {
       state.motorVehicles.push(action.payload)
-      state.currentMotorCalculation = null // Reset calculation on change
+      state.currentMotorCalculation = null
     },
     updateMotorVehicle: (state, action: PayloadAction<PolicyMotorVehicleUI>) => {
       const index = state.motorVehicles.findIndex((v) => v.uiId === action.payload.uiId)
       if (index !== -1) {
         state.motorVehicles[index] = action.payload
       }
-      state.currentMotorCalculation = null // Reset calculation on change
+      state.currentMotorCalculation = null
     },
     removeMotorVehicle: (state, action: PayloadAction<string>) => {
       state.motorVehicles = state.motorVehicles.filter((v) => v.uiId !== action.payload)
-      state.currentMotorCalculation = null // Reset calculation on change
+      state.currentMotorCalculation = null
     },
     clearMessages: (state) => {
       state.success = {
@@ -1558,6 +1585,8 @@ const underwritingSlice = createSlice({
         calculateRiskItems: false,
         calculateGeneric: false,
         fetchReport: false,
+        fetchPolicyReport: false,
+        createDebitNote: false,
         calculateMotor: false,
       }
       state.error = {
@@ -1571,6 +1600,11 @@ const underwritingSlice = createSlice({
         calculateSectionAdjustment: null,
         calculateGeneric: null,
         fetchReport: null,
+        fetchCalculation: null,
+        fetchPolicyReport: null,
+        fetchDebitNotes: null,
+        fetchDebitNoteMapping: null,
+        createDebitNote: null,
         calculateMotor: null,
         fetchMotorCalculation: null,
       }
@@ -1584,7 +1618,6 @@ const underwritingSlice = createSlice({
     })
     builder.addCase(fetchPolicies.fulfilled, (state, action) => {
       state.loading.fetchPolicies = false
-      // Map proposalNo to policyNo since API returns Quotation structure
       state.policies = action.payload.items.map((item: any) => ({
         ...item,
         policyNo: item.proposalNo || item.policyNo,
@@ -1605,7 +1638,7 @@ const underwritingSlice = createSlice({
 
     // Renewal Available Calculations
     builder.addCase(getRenewalAvailableCalculations.pending, (state) => {
-      state.loading.fetchPolicies = true // Reusing policy loading or add specific? Reusing is fine for now
+      state.loading.fetchPolicies = true
       state.availableCalculations = []
     })
     builder.addCase(getRenewalAvailableCalculations.fulfilled, (state, action) => {
@@ -1615,12 +1648,10 @@ const underwritingSlice = createSlice({
     builder.addCase(getRenewalAvailableCalculations.rejected, (state, action) => {
       state.loading.fetchPolicies = false
       state.availableCalculations = []
-      // console.error("Renewal fetch failed", action.payload)
     })
 
     // Get Policy
     builder.addCase(getPolicyByNumber.fulfilled, (state, action) => {
-      // Map proposalNo to policyNo
       state.currentPolicy = {
         ...action.payload,
         policyNo: action.payload.proposalNo || action.payload.policyNo,
@@ -1669,9 +1700,6 @@ const underwritingSlice = createSlice({
     // Delete Policy
     builder.addCase(deletePolicy.fulfilled, (state, action) => {
       state.policies = state.policies.filter((p) => p.policyNo !== action.payload)
-      if (state.currentPolicy?.policyNo === action.payload) {
-        state.currentPolicy = null
-      }
       if (state.currentPolicy?.policyNo === action.payload) {
         state.currentPolicy = null
       }
@@ -1744,7 +1772,6 @@ const underwritingSlice = createSlice({
       state.error.calculate = action.payload as string
     })
 
-
     // Recalculate
     builder.addCase(recalculatePolicyComplete.pending, (state) => {
       state.loading.calculate = true
@@ -1796,14 +1823,11 @@ const underwritingSlice = createSlice({
     builder.addCase(fetchPolicyReport.fulfilled, (state, action) => {
       state.loading.fetchPolicyReport = false
       state.success.fetchPolicyReport = true
-      // Store report if needed, or just handle success
-      // state.policyReport = action.payload;
     })
     builder.addCase(fetchPolicyReport.rejected, (state, action) => {
       state.loading.fetchPolicyReport = false
       state.error.fetchPolicyReport = action.payload as string
     })
-
 
     // Helper Endpoints
     builder.addCase(getPolBizType.fulfilled, (state, action) => {
@@ -1818,14 +1842,12 @@ const underwritingSlice = createSlice({
         label: item.text,
       }))
     })
-   // In underwritingSlice.ts, update the getBizSources.fulfilled case:
-builder.addCase(getBizSources.fulfilled, (state, action) => {  
-  // Map the API response - the API returns {text, value} format
-  state.bizSources = action.payload.map((item: any) => ({
-    value: item.value,  // "DIRECT", "AGENTS", etc.
-    label: item.text,   // "DIRECT", "AGENTS", etc.
-  }))
-})
+    builder.addCase(getBizSources.fulfilled, (state, action) => {
+      state.bizSources = action.payload.map((item: any) => ({
+        value: item.value,
+        label: item.text,
+      }))
+    })
     builder.addCase(getBusinessChannels.fulfilled, (state, action) => {
       state.busChannels = action.payload.map((item: any) => ({
         value: item.channelID,
@@ -1834,15 +1856,10 @@ builder.addCase(getBizSources.fulfilled, (state, action) => {
     })
     builder.addCase(getSubChannels.fulfilled, (state, action) => {
       state.subChannels = action.payload.map((item: any) => ({
-        // Use mktGroupID as value, groupName/groupHead/description as label
         value: item.mktGroupID,
         label: item.groupName || item.groupHead || item.description || item.mktGroupID,
       }))
     })
-
-
-
-    // Dynamic Adjustment Options
     builder.addCase(getAdjustmentOptions.fulfilled, (state, action) => {
       state.adjustmentOptions = action.payload as any
     })
@@ -1860,8 +1877,6 @@ builder.addCase(getBizSources.fulfilled, (state, action) => {
     })
 
     // --- MOTOR EXTRA REDUCERS ---
-
-    // Calculate Motor Complete
     builder.addCase(calculateMotorPolicyComplete.pending, (state) => {
       state.loading.calculateMotor = true
       state.error.calculateMotor = null
@@ -1876,7 +1891,6 @@ builder.addCase(getBizSources.fulfilled, (state, action) => {
       state.error.calculateMotor = action.payload as string
     })
 
-    // Recalculate Motor Complete
     builder.addCase(recalculateMotorPolicyComplete.pending, (state) => {
       state.loading.calculateMotor = true
       state.error.calculateMotor = null
@@ -1891,43 +1905,19 @@ builder.addCase(getBizSources.fulfilled, (state, action) => {
       state.error.calculateMotor = action.payload as string
     })
 
-    // Get Motor Calculation Breakdown
     builder.addCase(getMotorPolicyCalculationBreakdown.pending, (state) => {
       state.loading.fetchMotorCalculation = true
       state.motorCalculationBreakdown = null
       state.error.fetchMotorCalculation = null
-      // state.motorVehicles = [] // Optional: clear vehicles or keep them? Quotation clears them.
     })
     builder.addCase(getMotorPolicyCalculationBreakdown.fulfilled, (state, action) => {
       state.loading.fetchMotorCalculation = false
       state.motorCalculationBreakdown = action.payload
-      // Here we might want to parse vehicles to UI format if needed, similar to Quotation's parseCalculatedVehiclesToUI
-      // For now, assuming the API returns workable data or we'll map it in the component or a utility.
-      // If parseCalculatedVehiclesToUI is needed, I should import it or implement it.
-      // But let's stick to saving the breakdown.
-
-      // If we need to populate motorVehicles from breakdown:
-      if (action.payload.vehicleCalculations && action.payload.vehicleCalculations.length > 0) {
-        // We need a helper to map Calculated to UI. 
-        // For now, I'll just map roughly or assume the component handles it.
-        // But consistency suggests updating state.motorVehicles.
-      }
     })
     builder.addCase(getMotorPolicyCalculationBreakdown.rejected, (state, action) => {
       state.loading.fetchMotorCalculation = false
       state.error.fetchMotorCalculation = action.payload as string
       state.motorCalculationBreakdown = null
-    })
-
-    // Step calculations updating current calculation
-    builder.addCase(aggregateMotorVehicles.fulfilled, (state, action) => {
-      state.currentMotorCalculation = action.payload as any
-    })
-    builder.addCase(applyMotorProposalAdjustments.fulfilled, (state, action) => {
-      state.currentMotorCalculation = action.payload as any
-    })
-    builder.addCase(calculateMotorFinal.fulfilled, (state, action) => {
-      state.currentMotorCalculation = action.payload as any
     })
 
     // Fetch Policy Calculations LIST
@@ -1979,7 +1969,6 @@ builder.addCase(getBizSources.fulfilled, (state, action) => {
     builder.addCase(createDebitNote.fulfilled, (state, action) => {
       state.loading.createDebitNote = false
       state.success.createDebitNote = true
-      // Optionally append to list or refetch
     })
     builder.addCase(createDebitNote.rejected, (state, action) => {
       state.loading.createDebitNote = false
@@ -1987,13 +1976,42 @@ builder.addCase(getBizSources.fulfilled, (state, action) => {
     })
 
     builder.addCase(deleteDebitNote.fulfilled, (state, action) => {
-      state.loading.deletePolicy = false; // Reusing deletePolicy loading or add new? 
-      // Actually we have no specific loading state for deleteDebitNote in interface usually
-      // But we can filter the list
-      state.debitNotes = state.debitNotes.filter(dn => dn.dncnNo !== action.payload.dncnNo);
+      state.debitNotes = state.debitNotes.filter(dn => dn.dncnNo !== action.payload.dncnNo)
     })
+    // Add to extraReducers
+builder.addCase(getMotorCalculations.pending, (state) => {
+  state.loading.fetchMotorCalculations = true
+  state.error.fetchMotorCalculations = null
+})
+builder.addCase(getMotorCalculations.fulfilled, (state, action) => {
+  state.loading.fetchMotorCalculations = false
+  state.motorCalculationHistory = action.payload
+})
+builder.addCase(getMotorCalculations.rejected, (state, action) => {
+  state.loading.fetchMotorCalculations = false
+  state.error.fetchMotorCalculations = action.payload as string
+  state.motorCalculationHistory = []
+})
+
+builder.addCase(getMotorCalculationBreakdownByDetailID.pending, (state) => {
+  state.loading.fetchMotorCalculationBreakdown = true
+  state.error.fetchMotorCalculationBreakdown = null
+})
+builder.addCase(getMotorCalculationBreakdownByDetailID.fulfilled, (state, action) => {
+  state.loading.fetchMotorCalculationBreakdown = false
+  state.motorCalculationBreakdown = action.payload
+})
+builder.addCase(getMotorCalculationBreakdownByDetailID.rejected, (state, action) => {
+  state.loading.fetchMotorCalculationBreakdown = false
+  state.error.fetchMotorCalculationBreakdown = action.payload as string
+  state.motorCalculationBreakdown = null
+})
   },
 })
+
+// ============================================================================
+// EXPORTS
+// ============================================================================
 
 export const {
   setSearchTerm,
@@ -2003,6 +2021,7 @@ export const {
   setSections,
   setCurrentCalculation,
   setCalculationBreakdown,
+  setCurrentMotorCalculation,
   setSectionsSummary,
   setMotorVehicles,
   addMotorVehicle,

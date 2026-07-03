@@ -28,6 +28,9 @@ import riskDistributionReducer from './reducers/reinsuranceReducers/riskDistribu
 import treatyExcessLossReducer from './reducers/reinsuranceReducers/treatyExcessLossSlice';
 import debitNoteReducer from './reducers/reinsuranceReducers/debitNoteSlice';
 
+// FIXED: Import as documentSlice (matching the export name)
+import documentSlice from "./reducers/underwriteReducers/documentSlice"
+
 export const store = configureStore({
   reducer: {
     auth: authReducer,
@@ -57,23 +60,14 @@ export const store = configureStore({
     riskDistribution: riskDistributionReducer,
     debitNote: debitNoteReducer,
     treatyExcessLoss: treatyExcessLossReducer,
-    
+   
+    // FIXED: Use documentSlice (matches the import)
+    documents: documentSlice,
   },
-  // Add middleware configuration to fix performance warnings
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
-      // Disable these checks in development for better performance
-      // They're automatically disabled in production anyway
       serializableCheck: false,
       immutableCheck: false,
-      
-      // Alternatively, if you want to keep the checks but increase the threshold:
-      // serializableCheck: {
-      //   warnAfter: 100, // Increase from default 32ms to 100ms
-      // },
-      // immutableCheck: {
-      //   warnAfter: 100, // Increase from default 32ms to 100ms
-      // },
     }),
 });
 

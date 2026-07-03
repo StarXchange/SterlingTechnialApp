@@ -19,6 +19,9 @@ import Renewals from "./components/underwritings/underwriting/Renewals";
 import RenewalCalculator from "./components/underwritings/underwriting/RenewalCalculator";
 import Endorsements from "./components/underwritings/underwriting/Endorsements";
 import EndorsementCalculator from "./components/underwritings/underwriting/EndorsementCalculator";
+import CreditNoteList from "./components/underwritings/underwriting/CreditNoteList";
+import MotorPolicyCalculator from "./components/underwritings/underwriting/MotorPolicyCalculator";
+
 
 // ── Quotations ───────────────────────────────────────────────────
 import QuoteSidebar from "./components/quotations/quotations.sidebar";
@@ -226,11 +229,18 @@ const TechnicalRoutes = () => (
             path="calculator/:policyNo/:calculationId"
             element={<PolicyCalculator />}
           />
+
+          
+  <Route
+      path="edit/:policyNo/motor/:detailID?"
+      element={<MotorPolicyCalculator />}
+    />
           <Route path="edit/:policyNo" element={<PolicyLayout />}>
             <Route index element={<EditPolicy />} />
             <Route path="calculator" element={<PolicyCalculator />} />
             <Route path="debit-note" element={<DebitNote />} />
             <Route path="policy-doc" element={<PolicyDoc />} />
+            <Route path="credit-note" element={<CreditNoteList />} />
           </Route>
         </Route>
 

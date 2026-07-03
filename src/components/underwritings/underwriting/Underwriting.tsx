@@ -2,7 +2,7 @@
 //@ts-nocheck
 
 
-import { Filter, Search, CornerDownRight, Eye } from "lucide-react"
+import { Filter, Search, CornerDownRight, Eye, Loader2 } from "lucide-react"
 
 import { useEffect, useState } from "react"
 
@@ -71,12 +71,6 @@ const { risks = [] } = risksState;
   const dispatch = useDispatch()
 
   const navigate = useNavigate()
-
-  // const { policies, loading, error, searchTerm, activeTab, selectedRiskFilter, pagination } = useSelector(
-  //   (state: RootState) => state.underwritings,
-  // )
-
-  // const { risks } = useSelector((state: RootState) => state.risks)
 
   const [showRiskDropdown, setShowRiskDropdown] = useState(false)
 
@@ -289,16 +283,21 @@ const { risks = [] } = risksState;
   }
 
   const getStatusBadge = (status: string) => {
-    const statusClasses = {
-      PENDING: "uw-status-pending",
-
-      CALCULATED: "uw-status-calculated",
-
-      CONVERTED: "uw-status-converted",
+    const statusMap: Record<string, { label: string; className: string }> = {
+      PENDING: { label: "Draft", className: "bg-yellow-100 text-yellow-800 border-yellow-200" },
+      CALCULATED: { label: "Calculated", className: "bg-blue-100 text-blue-800 border-blue-200" },
+      CONVERTED: { label: "Converted", className: "bg-green-100 text-green-800 border-green-200" },
+      APPROVED: { label: "Approved", className: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+      REJECTED: { label: "Rejected", className: "bg-red-100 text-red-800 border-red-200" },
+      PENDING_APPROVAL: { label: "Pending Approval", className: "bg-purple-100 text-purple-800 border-purple-200" },
     }
 
+    const statusInfo = statusMap[status] || { label: status || "Unknown", className: "bg-gray-100 text-gray-800 border-gray-200" }
+    
     return (
-      <span className={`uw-status-badge ${statusClasses[status as keyof typeof statusClasses] || ""}`}>{status}</span>
+      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${statusInfo.className}`}>
+        {statusInfo.label}
+      </span>
     )
   }
 
@@ -471,10 +470,12 @@ const { risks = [] } = risksState;
                 <tr>
                   <th className="w-[140px]">Policy No</th>
                   <th className="max-w-[180px]">Client Name</th>
-                  <th className="w-[120px]">Brokers</th>
+                  {/* REMOVED: Broker column */}
                   <th className="max-w-[150px]">Sub Class</th>
                   <th className="w-[100px]">End Date</th>
                   <th className="text-right w-[120px]">Premium</th>
+                  {/* NEW: Status column added here */}
+                  <th className="text-center w-[120px]">Status</th>
                   <th className="text-center w-[100px]">Actions</th>
                 </tr>
               </thead>
@@ -496,9 +497,7 @@ const { risks = [] } = risksState;
                         {policy.insSurname} {policy.insFirstname}
                       </span>
                     </td>
-                    <td className="truncate max-w-[120px]" title={policy.party}>
-                      {policy.party || "—"}
-                    </td>
+                    {/* REMOVED: Broker column data */}
                     <td className="truncate max-w-[150px]" title={policy.subRisk}>
                       {policy.subRisk || "—"}
                     </td>
@@ -511,13 +510,13 @@ const { risks = [] } = risksState;
                         }).format(policy.grossPremium)
                         : "N/A"}
                     </td>
-
+                    {/* NEW: Status column data */}
+                    <td className="text-center">
+                      {getStatusBadge(policy.transSTATUS)}
+                    </td>
                     <td>
                       {!policy._isOutdated ? (
-                        <div className="flex justify-center">
-                          {/* <Button variant="default" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white border-0">
-                            Approve
-                          </Button> */}
+                        <div className="flex justify-center gap-1">
                           <Button onClick={() => handleEditPolicy(policy.proposalNo)} variant="outline" size="sm" className="border-gray-300 text-gray-700 hover:bg-gray-50">
                             Edit
                           </Button>

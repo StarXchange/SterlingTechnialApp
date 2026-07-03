@@ -200,6 +200,20 @@ export interface PolicyRiskItem {
   hasStockItem?: boolean
 }
 
+export interface PolicyMotorCalculationRequest {
+  proposalNo: string  // Changed from policyNo to proposalNo to match API
+  vehicles: PolicyMotorVehicle[]
+  otherDiscountRate: number
+  otherLoadingRate: number
+  proportionRate: number
+  exchangeRate: number
+  currency: string
+  coverDays: number
+  calculatedBy: string
+  remarks?: string  // Added remarks as optional
+  detailID?: string  // Added detailID for updates
+}
+
 export interface CalculatedPolicyAggregate {
   aggregateSumInsured: number
   aggregatePremium: number
@@ -787,7 +801,7 @@ export interface PolicyMotorCalculationRequest {
 
 export interface PolicyMotorCalculationResponse {
   policyNo: string
-  calculatedVehicles: CalculatedPolicyMotorVehicle[]
+  vehicleCalculations: CalculatedPolicyMotorVehicle[] 
   totalVehicleValue: number
   totalNetPremium: number
   vehicleCount: number

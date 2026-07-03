@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog"
 import { Button } from "../ui/new-button"
 import { Input } from "../ui/new-input"
 import { Label } from "../ui/label"
-import { toast } from "../ui/use-toast"
+import { toast } from "sonner"
 import type { PolicyMotorVehicleUI, PolicyMotorAdjustment } from "../../types/underwriting"
 import {
     calculateMotorBasicPremium,
@@ -31,6 +31,7 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
     const dispatch = useDispatch<AppDispatch>()
     const { motorAdjustmentOptions } = useSelector((state: RootState) => state.underwritings)
     const [calculatingStep, setCalculatingStep] = useState<string | null>(null)
+    const [isSaving, setIsSaving] = useState(false)
 
     const initialForm = (): PolicyMotorVehicleUI => ({
         itemNo: vehicle?.itemNo ?? 1,
@@ -73,6 +74,19 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
     useEffect(() => {
         if (vehicle) {
             setFormData(initialForm())
+            // If vehicle has step data, populate calculated premium
+            if (vehicle.step1_BasicPremium?.resultingAmount) {
+                setCalculatedPremium(prev => ({
+                    ...prev,
+                    basicPremium: vehicle.step1_BasicPremium?.resultingAmount
+                }))
+            }
+            if (vehicle.step4_FinalPremium?.resultingAmount) {
+                setCalculatedPremium(prev => ({
+                    ...prev,
+                    netPremium: vehicle.step4_FinalPremium?.resultingAmount
+                }))
+            }
         }
     }, [vehicle])
 
@@ -80,6 +94,10 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
         const numeric = ["vehicleValue", "premiumRate", "seatCapacity", "trackingCost", "rescueCost", "modelYear"]
         const parsed = numeric.includes(field as string) ? (value === "" ? 0 : Number(value)) : value
         setFormData((prev) => ({ ...prev, [field]: parsed }))
+        // Reset calculations when fields change
+        if (numeric.includes(field as string)) {
+            setCalculatedPremium({})
+        }
     }
 
     const handleAddDiscount = () => {
@@ -152,11 +170,7 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
 
     const handleCalculateStep1 = async () => {
         if (!formData.vehicleType || !formData.vehicleValue || !formData.premiumRate || !formData.coverType) {
-            toast({
-                description: "Please fill in vehicle type, value, rate, and cover type",
-                variant: "warning",
-                duration: 2000,
-            })
+            toast.warning("Please fill in vehicle type, value, rate, and cover type")
             return
         }
 
@@ -179,107 +193,87 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                 basicPremium: result.basicPremium,
             }))
 
-            toast({
-                description: `Basic Premium: ${formatCurrency(result.basicPremium)}`,
-                variant: "success",
-                duration: 2000,
-            })
+            toast.success(`Basic Premium: ${formatCurrency(result.basicPremium)}`)
         } catch (err: any) {
-            toast({
-                description: "Failed to calculate basic premium",
-                variant: "destructive",
-                duration: 2000,
-            })
+            toast.error("Failed to calculate basic premium")
         } finally {
             setCalculatingStep(null)
         }
     }
 
-    const handleCalculateStep2 = async () => {
+    const handleApplyDiscountsAndLoadings = async () => {
         if (!calculatedPremium.basicPremium) {
-            toast({
-                description: "Calculate basic premium first",
-                variant: "warning",
-                duration: 2000,
-            })
+            toast.warning("Calculate basic premium first")
             return
         }
 
-        setCalculatingStep("step2")
+        setCalculatingStep("apply")
         try {
-            const discountResult = await (
-                dispatch(
-                    applyMotorDiscounts({
-                        basicPremium: calculatedPremium.basicPremium,
-                        vehicleValue: formData.vehicleValue,
-                        discounts: formData.discounts,
-                    }),
-                ) as any
-            ).unwrap()
+            // Apply discounts
+            let premiumAfterDiscounts = calculatedPremium.basicPremium
+            if (formData.discounts.length > 0) {
+                const discountResult = await (
+                    dispatch(
+                        applyMotorDiscounts({
+                            basicPremium: calculatedPremium.basicPremium,
+                            vehicleValue: formData.vehicleValue,
+                            discounts: formData.discounts,
+                        }),
+                    ) as any
+                ).unwrap()
+                premiumAfterDiscounts = discountResult.premiumAfterDiscounts
+                setCalculatedPremium((prev) => ({
+                    ...prev,
+                    premiumAfterDiscounts: discountResult.premiumAfterDiscounts,
+                }))
+                toast.success(`Premium After Discounts: ${formatCurrency(discountResult.premiumAfterDiscounts)}`)
+            }
 
-            setCalculatedPremium((prev) => ({
-                ...prev,
-                premiumAfterDiscounts: discountResult.premiumAfterDiscounts,
-            }))
+            // Apply loadings
+            let grossPremium = premiumAfterDiscounts
+            if (formData.loadings.length > 0) {
+                const loadingResult = await (
+                    dispatch(
+                        applyMotorLoadings({
+                            premiumAfterDiscounts: premiumAfterDiscounts,
+                            vehicleValue: formData.vehicleValue,
+                            loadings: formData.loadings,
+                        }),
+                    ) as any
+                ).unwrap()
+                grossPremium = loadingResult.grossPremium
+                setCalculatedPremium((prev) => ({
+                    ...prev,
+                    grossPremium: loadingResult.grossPremium,
+                }))
+                toast.success(`Gross Premium: ${formatCurrency(loadingResult.grossPremium)}`)
+            } else {
+                // If no loadings, gross premium equals premium after discounts
+                setCalculatedPremium((prev) => ({
+                    ...prev,
+                    grossPremium: premiumAfterDiscounts,
+                }))
+            }
 
-            toast({
-                description: `Premium After Discounts: ${formatCurrency(discountResult.premiumAfterDiscounts)}`,
-                variant: "success",
-                duration: 2000,
-            })
+            // Auto-calculate final premium
+            await handleCalculateStep4(grossPremium)
 
-            // ✅ Use the new value directly instead of reading from state
-            setCalculatingStep("step3")
-            const loadingResult = await (
-                dispatch(
-                    applyMotorLoadings({
-                        premiumAfterDiscounts: discountResult.premiumAfterDiscounts,
-                        vehicleValue: formData.vehicleValue,
-                        loadings: formData.loadings,
-                    }),
-                ) as any
-            ).unwrap()
-
-            setCalculatedPremium((prev) => ({
-                ...prev,
-                grossPremium: loadingResult.grossPremium,
-            }))
-
-            toast({
-                description: `Gross Premium: ${formatCurrency(loadingResult.grossPremium)}`,
-                variant: "success",
-                duration: 2000,
-            })
         } catch (err: any) {
             if (err?.status == 400) {
-                toast({
-                    description: "",
-                    variant: "destructive",
-                    duration: 2000,
-                })
+                toast.error("Invalid discount or loading configuration")
             } else {
-                toast({
-                    description: "Failed to apply discounts or loadings",
-                    variant: "destructive",
-                    duration: 2000,
-                })
+                toast.error("Failed to apply discounts or loadings")
             }
             console.log(err)
         } finally {
             setCalculatingStep(null)
         }
     }
-    const handleCalculateStep3 = async () => {
 
-    }
-
-    const handleCalculateStep4 = async () => {
-        if (!calculatedPremium.grossPremium) {
-            toast({
-                description: "Apply loadings first",
-                variant: "warning",
-                duration: 2000,
-            })
+    const handleCalculateStep4 = async (grossPremium?: number) => {
+        const premium = grossPremium || calculatedPremium.grossPremium
+        if (!premium) {
+            toast.warning("Calculate gross premium first")
             return
         }
 
@@ -288,9 +282,9 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
             const result = await (
                 dispatch(
                     calculateMotorFinalPremium({
-                        grossPremium: calculatedPremium.grossPremium,
-                        trackingCost: formData.trackingCost,
-                        rescueCost: formData.rescueCost,
+                        grossPremium: premium,
+                        trackingCost: formData.trackingCost || 0,
+                        rescueCost: formData.rescueCost || 0,
                     }),
                 ) as any
             ).unwrap()
@@ -300,17 +294,9 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                 netPremium: result.netPremium,
             }))
 
-            toast({
-                description: `Net Premium: ${formatCurrency(result.netPremium)}`,
-                variant: "success",
-                duration: 2000,
-            })
+            toast.success(`Net Premium: ${formatCurrency(result.netPremium)}`)
         } catch (err: any) {
-            toast({
-                description: "Failed to calculate final premium",
-                variant: "destructive",
-                duration: 2000,
-            })
+            toast.error("Failed to calculate final premium")
         } finally {
             setCalculatingStep(null)
         }
@@ -318,18 +304,39 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
 
     const handleSave = () => {
         if (!formData.vehicleRegNo || !formData.vehicleType) {
-            toast({
-                description: "Please fill in vehicle registration and type",
-                variant: "warning",
-                duration: 2000,
-            })
+            toast.warning("Please fill in vehicle registration and type")
             return
         }
 
-        handleCalculateStep4()
-        onSave(formData)
+        setIsSaving(true)
+
+        // Save the vehicle with all calculated values
+        const vehicleToSave = {
+            ...formData,
+            // Add calculated values to the vehicle object
+            step1_BasicPremium: calculatedPremium.basicPremium ? {
+                stepName: "Basic Premium",
+                startingAmount: formData.vehicleValue,
+                adjustments: [],
+                totalAdjustment: 0,
+                resultingAmount: calculatedPremium.basicPremium,
+                formula: `${formData.vehicleValue} × ${formData.premiumRate}%`
+            } : undefined,
+            step4_FinalPremium: calculatedPremium.netPremium ? {
+                stepName: "Final Premium",
+                startingAmount: calculatedPremium.grossPremium || calculatedPremium.premiumAfterDiscounts || calculatedPremium.basicPremium || 0,
+                adjustments: [],
+                totalAdjustment: 0,
+                resultingAmount: calculatedPremium.netPremium,
+                formula: `Gross Premium + Tracking + Rescue`
+            } : undefined,
+        }
+
+        onSave(vehicleToSave)
         setFormData(initialForm())
         setCalculatedPremium({})
+        setIsSaving(false)
+        toast.success("Vehicle saved successfully!")
     }
 
     const formatCurrency = (amount: number | null | undefined) => {
@@ -342,7 +349,7 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="add-vehicle-modal">
+            <DialogContent className="add-vehicle-modal max-w-4xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>{vehicle ? "Edit Policy Vehicle" : "Add Policy New Vehicle"}</DialogTitle>
                 </DialogHeader>
@@ -351,7 +358,7 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                     {/* Vehicle Information */}
                     <div className="form-section">
                         <h4>Vehicle Information</h4>
-                        <div className="form-grid">
+                        <div className="form-grid grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="form-field">
                                 <Label htmlFor="vehicleRegNo">Registration No *</Label>
                                 <Input
@@ -368,7 +375,7 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                                     id="vehicleType"
                                     value={formData.vehicleType}
                                     onChange={(e) => handleInputChange("vehicleType", e.target.value)}
-                                    className="form-select"
+                                    className="form-select w-full p-2 border rounded-md"
                                 >
                                     <option value="">Select Type</option>
                                     <option value="Private Car">Private Car</option>
@@ -442,14 +449,14 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                     {/* Coverage Information */}
                     <div className="form-section">
                         <h4>Coverage Information</h4>
-                        <div className="form-grid">
+                        <div className="form-grid grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="form-field">
                                 <Label htmlFor="coverType">Cover Type *</Label>
                                 <select
                                     id="coverType"
                                     value={formData.coverType}
                                     onChange={(e) => handleInputChange("coverType", e.target.value)}
-                                    className="form-select"
+                                    className="form-select w-full p-2 border rounded-md"
                                 >
                                     {motorAdjustmentOptions?.coverTypes && motorAdjustmentOptions.coverTypes.length > 0 ? (
                                         motorAdjustmentOptions.coverTypes.map((type) => (
@@ -473,7 +480,7 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                                     id="usage"
                                     value={formData.usage}
                                     onChange={(e) => handleInputChange("usage", e.target.value)}
-                                    className="form-select"
+                                    className="form-select w-full p-2 border rounded-md"
                                 >
                                     {motorAdjustmentOptions?.usageTypes && motorAdjustmentOptions.usageTypes.length > 0 ? (
                                         motorAdjustmentOptions.usageTypes.map((type) => (
@@ -537,25 +544,64 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                                 />
                             </div>
                         </div>
-                        <div className="flex w-full items-center justify-between">
-                            <div className=""><h5>Calculation Results</h5>
+
+                        {/* Calculation Results Section */}
+                        <div className="flex flex-wrap items-center justify-between mt-4 pt-4 border-t gap-4">
+                            <div className="">
+                                <h5 className="font-medium">Calculation Results</h5>
                                 {calculatedPremium.basicPremium && (
-                                    <div className="result-row">
+                                    <div className="result-row flex justify-between gap-4 mt-1">
                                         <span>Basic Premium:</span>
-                                        <span>{formatCurrency(calculatedPremium.basicPremium)}</span>
+                                        <span className="font-medium">{formatCurrency(calculatedPremium.basicPremium)}</span>
                                     </div>
                                 )}
+                                {calculatedPremium.premiumAfterDiscounts && (
+                                    <div className="result-row flex justify-between gap-4 mt-1">
+                                        <span>After Discounts:</span>
+                                        <span className="font-medium">{formatCurrency(calculatedPremium.premiumAfterDiscounts)}</span>
+                                    </div>
+                                )}
+                                {calculatedPremium.grossPremium && (
+                                    <div className="result-row flex justify-between gap-4 mt-1">
+                                        <span>Gross Premium:</span>
+                                        <span className="font-medium">{formatCurrency(calculatedPremium.grossPremium)}</span>
+                                    </div>
+                                )}
+                                {calculatedPremium.netPremium && (
+                                    <div className="result-row flex justify-between gap-4 mt-1 border-t pt-1">
+                                        <span className="font-bold">Net Premium:</span>
+                                        <span className="font-bold">{formatCurrency(calculatedPremium.netPremium)}</span>
+                                    </div>
+                                )}
+                                {!calculatedPremium.basicPremium && (
+                                    <div className="text-sm text-gray-400 mt-1">Click "Calculate Basic Premium" to start</div>
+                                )}
                             </div>
-                            <Button className="" onClick={handleCalculateStep1} disabled={calculatingStep !== null} size="sm">
-                                {calculatingStep === "step1" ? "Calculating..." : "Calculate Basic Premium"}
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                                <Button 
+                                    onClick={handleCalculateStep1} 
+                                    disabled={calculatingStep !== null} 
+                                    size="sm"
+                                    variant="outline"
+                                >
+                                    {calculatingStep === "step1" ? "Calculating..." : "Basic Premium"}
+                                </Button>
+                                <Button 
+                                    onClick={handleApplyDiscountsAndLoadings}
+                                    disabled={calculatingStep !== null || !calculatedPremium.basicPremium}
+                                    size="sm"
+                                    variant="outline"
+                                >
+                                    {calculatingStep === "apply" ? "Applying..." : "Apply Discounts & Loadings"}
+                                </Button>
+                            </div>
                         </div>
                     </div>
 
                     {/* Additional Costs */}
                     <div className="form-section">
                         <h4>Additional Costs</h4>
-                        <div className="form-grid">
+                        <div className="form-grid grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="form-field">
                                 <Label htmlFor="trackingCost">Tracking Cost</Label>
                                 <Input
@@ -565,6 +611,7 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                                     step="0.01"
                                     value={formData.trackingCost}
                                     onChange={(e) => handleInputChange("trackingCost", e.target.value)}
+                                    placeholder="0.00"
                                 />
                             </div>
 
@@ -577,8 +624,19 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                                     step="0.01"
                                     value={formData.rescueCost}
                                     onChange={(e) => handleInputChange("rescueCost", e.target.value)}
+                                    placeholder="0.00"
                                 />
                             </div>
+                        </div>
+                        <div className="mt-2">
+                            <Button 
+                                onClick={() => handleCalculateStep4()}
+                                disabled={calculatingStep !== null || !calculatedPremium.grossPremium}
+                                size="sm"
+                                variant="outline"
+                            >
+                                {calculatingStep === "step4" ? "Calculating..." : "Calculate Final Premium"}
+                            </Button>
                         </div>
                     </div>
 
@@ -591,64 +649,71 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                             </Button>
                         </div>
                         <div className="flex flex-col-reverse gap-3">
-                            {formData.discounts.map((discount, index) => (
-                                <div key={index} className="adjustment-item ">
-                                    <div className="flex flex-col">
-                                        <div className="form-field">
-                                            <Label>Name</Label>
-                                            <Input
-                                                list={`discount-options-${index}`}
-                                                value={discount.adjustmentName}
-                                                onChange={(e) => handleAdjustmentChange("discount", index, "adjustmentName", e.target.value)}
-                                                placeholder="e.g., NCB Discount"
-                                            />
-                                            {motorAdjustmentOptions?.standardDiscounts && (
-                                                <datalist id={`discount-options-${index}`}>
-                                                    {motorAdjustmentOptions.standardDiscounts.map((opt) => (
-                                                        <option key={opt} value={opt} />
-                                                    ))}
-                                                </datalist>
-                                            )}
-                                        </div>
-
-                                        <div className="form-field">
-                                            <div className="w-full flex justify-between">
-                                                <Label>Rate (%)</Label>
-                                                <Label className="">Discount: {calculatedPremium.basicPremium ? formatCurrency(calculatedPremium.basicPremium * (discount.rate / 100)) : "N/A"}</Label>
+                            {formData.discounts.length === 0 ? (
+                                <div className="text-sm text-gray-400 py-2">No discounts added. Click "Add Discount" to apply one.</div>
+                            ) : (
+                                formData.discounts.map((discount, index) => (
+                                    <div key={index} className="adjustment-item border p-3 rounded-md">
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                                            <div className="form-field">
+                                                <Label>Name</Label>
+                                                <Input
+                                                    list={`discount-options-${index}`}
+                                                    value={discount.adjustmentName}
+                                                    onChange={(e) => handleAdjustmentChange("discount", index, "adjustmentName", e.target.value)}
+                                                    placeholder="e.g., NCB Discount"
+                                                />
+                                                {motorAdjustmentOptions?.standardDiscounts && (
+                                                    <datalist id={`discount-options-${index}`}>
+                                                        {motorAdjustmentOptions.standardDiscounts.map((opt) => (
+                                                            <option key={opt} value={opt} />
+                                                        ))}
+                                                    </datalist>
+                                                )}
                                             </div>
-                                            <Input
-                                                type="number"
-                                                min="0"
-                                                max="100"
-                                                step="0.01"
-                                                value={discount.rate}
-                                                onChange={(e) => handleAdjustmentChange("discount", index, "rate", e.target.value)}
-                                            />
-                                        </div>
 
-                                        <div className="form-field">
-                                            <Label>Applied On</Label>
-                                            <select
-                                                value={discount.appliedOn}
-                                                onChange={(e) => handleAdjustmentChange("discount", index, "appliedOn", e.target.value)}
-                                                className="form-select"
-                                            >
-                                                <option value="Premium">Premium</option>
-                                                <option value="SumInsured">Sum Insured</option>
-                                            </select>
-                                        </div>
+                                            <div className="form-field">
+                                                <div className="w-full flex justify-between">
+                                                    <Label>Rate (%)</Label>
+                                                    <Label className="text-xs">{calculatedPremium.basicPremium ? formatCurrency(calculatedPremium.basicPremium * (discount.rate / 100)) : "N/A"}</Label>
+                                                </div>
+                                                <Input
+                                                    type="number"
+                                                    min="0"
+                                                    max="100"
+                                                    step="0.01"
+                                                    value={discount.rate}
+                                                    onChange={(e) => handleAdjustmentChange("discount", index, "rate", e.target.value)}
+                                                    placeholder="0"
+                                                />
+                                            </div>
 
-                                        <Button
-                                            onClick={() => handleRemoveDiscount(index)}
-                                            size="sm"
-                                            variant="outline"
-                                            className="remove-btn w-max"
-                                        >
-                                            Remove
-                                        </Button>
+                                            <div className="form-field">
+                                                <Label>Applied On</Label>
+                                                <select
+                                                    value={discount.appliedOn}
+                                                    onChange={(e) => handleAdjustmentChange("discount", index, "appliedOn", e.target.value)}
+                                                    className="form-select w-full p-2 border rounded-md"
+                                                >
+                                                    <option value="Premium">Premium</option>
+                                                    <option value="SumInsured">Sum Insured</option>
+                                                </select>
+                                            </div>
+
+                                            <div className="flex items-end">
+                                                <Button
+                                                    onClick={() => handleRemoveDiscount(index)}
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="text-red-600 border-red-600 w-full"
+                                                >
+                                                    Remove
+                                                </Button>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                ))
+                            )}
                         </div>
                     </div>
 
@@ -661,79 +726,90 @@ export const AddPolicyVehicleModal = ({ isOpen, onClose, onSave, vehicle }: AddP
                             </Button>
                         </div>
                         <div className="flex flex-col-reverse gap-3">
-                            {formData.loadings.map((loading, index) => (
-                                <div key={index} className="adjustment-item">
-                                    <div className="adjustment-grid">
-                                        <div className="form-field">
-                                            <Label>Name</Label>
-                                            <Input
-                                                list={`loading-options-${index}`}
-                                                value={loading.adjustmentName}
-                                                onChange={(e) => handleAdjustmentChange("loading", index, "adjustmentName", e.target.value)}
-                                                placeholder="e.g., Inexperienced Driver"
-                                            />
-                                            {motorAdjustmentOptions?.standardLoadings && (
-                                                <datalist id={`loading-options-${index}`}>
-                                                    {motorAdjustmentOptions.standardLoadings.map((opt) => (
-                                                        <option key={opt} value={opt} />
-                                                    ))}
-                                                </datalist>
-                                            )}
-                                        </div>
-
-                                        <div className="form-field">
-                                            <div className="w-full flex justify-between">
-                                                <Label>Rate (%)</Label>
-                                                <Label className="">Loading: {calculatedPremium.basicPremium ? formatCurrency(calculatedPremium.basicPremium * (loading.rate / 100)) : "N/A"}</Label>
+                            {formData.loadings.length === 0 ? (
+                                <div className="text-sm text-gray-400 py-2">No loadings added. Click "Add Loading" to apply one.</div>
+                            ) : (
+                                formData.loadings.map((loading, index) => (
+                                    <div key={index} className="adjustment-item border p-3 rounded-md">
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                                            <div className="form-field">
+                                                <Label>Name</Label>
+                                                <Input
+                                                    list={`loading-options-${index}`}
+                                                    value={loading.adjustmentName}
+                                                    onChange={(e) => handleAdjustmentChange("loading", index, "adjustmentName", e.target.value)}
+                                                    placeholder="e.g., Inexperienced Driver"
+                                                />
+                                                {motorAdjustmentOptions?.standardLoadings && (
+                                                    <datalist id={`loading-options-${index}`}>
+                                                        {motorAdjustmentOptions.standardLoadings.map((opt) => (
+                                                            <option key={opt} value={opt} />
+                                                        ))}
+                                                    </datalist>
+                                                )}
                                             </div>
-                                            <Input
-                                                type="number"
-                                                min="0"
-                                                max="100"
-                                                step="0.01"
-                                                value={loading.rate}
-                                                onChange={(e) => handleAdjustmentChange("loading", index, "rate", e.target.value)}
-                                            />
-                                        </div>
 
-                                        <div className="form-field">
-                                            <Label>Applied On</Label>
-                                            <select
-                                                value={loading.appliedOn}
-                                                onChange={(e) => handleAdjustmentChange("loading", index, "appliedOn", e.target.value)}
-                                                className="form-select"
-                                            >
-                                                <option value="SumInsured">Sum Insured</option>
-                                                <option value="Premium">Premium</option>
-                                            </select>
-                                        </div>
+                                            <div className="form-field">
+                                                <div className="w-full flex justify-between">
+                                                    <Label>Rate (%)</Label>
+                                                    <Label className="text-xs">{calculatedPremium.premiumAfterDiscounts ? formatCurrency(calculatedPremium.premiumAfterDiscounts * (loading.rate / 100)) : "N/A"}</Label>
+                                                </div>
+                                                <Input
+                                                    type="number"
+                                                    min="0"
+                                                    max="100"
+                                                    step="0.01"
+                                                    value={loading.rate}
+                                                    onChange={(e) => handleAdjustmentChange("loading", index, "rate", e.target.value)}
+                                                    placeholder="0"
+                                                />
+                                            </div>
 
-                                        <Button onClick={() => handleRemoveLoading(index)} size="sm" variant="outline" className="remove-btn">
-                                            Remove
-                                        </Button>
+                                            <div className="form-field">
+                                                <Label>Applied On</Label>
+                                                <select
+                                                    value={loading.appliedOn}
+                                                    onChange={(e) => handleAdjustmentChange("loading", index, "appliedOn", e.target.value)}
+                                                    className="form-select w-full p-2 border rounded-md"
+                                                >
+                                                    <option value="SumInsured">Sum Insured</option>
+                                                    <option value="Premium">Premium</option>
+                                                </select>
+                                            </div>
+
+                                            <div className="flex items-end">
+                                                <Button
+                                                    onClick={() => handleRemoveLoading(index)}
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="text-red-600 border-red-600 w-full"
+                                                >
+                                                    Remove
+                                                </Button>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                ))
+                            )}
                         </div>
                     </div>
-                    <Button
-                        onClick={async () => {
-                            await handleCalculateStep2()
-                            handleCalculateStep3()
-                        }}
-                        disabled={calculatingStep !== null || !calculatedPremium.basicPremium || calculatedPremium.grossPremium}
-                        variant="outline"
-                        className="h-10"
-                    >
-                        {calculatedPremium.grossPremium ? (<>
-                            Gross Premium : {calculatedPremium.grossPremium}</>) : (
-                            <>{(calculatingStep === "step3" || calculatingStep === "step2") ? "Calculating..." : "Apply Discount & Loadings"}</>
-                        )}
-                    </Button>
 
-                    <div className="modal-actions">
-                        <Button disabled={calculatingStep !== null || !calculatedPremium.grossPremium} loading={calculatingStep === "step4"} onClick={handleSave} className="w-[120px]">Save Vehicle</Button>
-                        <Button onClick={onClose} variant="outline">
+                    <div className="modal-actions flex justify-end gap-3 mt-4 pt-4 border-t">
+                        <Button 
+                            disabled={isSaving || calculatingStep !== null} 
+                            onClick={handleSave} 
+                            className="w-[120px] bg-indigo-600 hover:bg-indigo-700"
+                        >
+                            {isSaving ? (
+                                <>
+                                    <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2"></span>
+                                    Saving...
+                                </>
+                            ) : (
+                                "Save Vehicle"
+                            )}
+                        </Button>
+                        <Button onClick={onClose} variant="outline" disabled={isSaving}>
                             Cancel
                         </Button>
                     </div>

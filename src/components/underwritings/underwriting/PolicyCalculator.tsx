@@ -25,7 +25,7 @@ import {
   getMotorAdjustmentTypes,
   getSubriskFields,
   setCurrentPolicy,
-  // Using explicit thunk if available or mapping directly
+  getMotorCalculations,
 } from "../../../features/reducers/underwriteReducers/underwritingSlice"
 import { getAllProducts } from "../../../features/reducers/productReducers/productSlice"
 import { Button } from "../../ui/new-button"
@@ -42,9 +42,10 @@ import "./PolicyCalculator.css"
 import { toast } from "@/components/ui/use-toast"
 import MotorPolicyCalculator from "./MotorPolicyCalculator"
 import { getAllRisks } from "../../../features/reducers/adminReducers/riskSlice"
-import { Loader2 } from "lucide-react"
+import { Loader2, Printer } from "lucide-react"
+// import { downloadBrokingSlip } from "../../../features/reducers/reinsuranceReducers/debitNoteSlice"
 
-// helpers (unchanged logic)
+// helpers
 const getLatestSectionSummaries = (rawSections: any[] | undefined) => {
   if (!Array.isArray(rawSections) || rawSections.length === 0) return []
 
@@ -126,35 +127,29 @@ const normalizeCalculationBreakdown = (raw: any) => {
 }
 
 const PolicyCalculator = () => {
+  // ===== ALL HOOKS AT THE VERY TOP =====
   const { policyNo } = useParams<{ policyNo: string }>()
   const navigate = useNavigate()
   const dispatch = useDispatch<AppDispatch>()
 
+  const { isReadOnly } = useOutletContext<{ isReadOnly: boolean }>() || { isReadOnly: false };
+
   const {
     currentPolicy,
-    currentCalculation, // This will still hold the 'active' calculation details derived from breakdown or manual fetch
-    calculationHistory, // List of summaries
+    currentCalculation,
+    calculationHistory,
     calculationBreakdown,
     sectionsSummary: storeSectionsSummary,
     loading,
     success,
     error,
     adjustmentOptions,
-  } = useSelector((state: RootState) => state.underwritings) // Changed from quotations
+    motorCalculationHistory,
+  } = useSelector((state: RootState) => state.underwritings)
   const { products } = useSelector((state: RootState) => state.products)
   const { risks } = useSelector((state: RootState) => state.risks)
 
-  // Motor Check
-  const isMotor = (() => {
-    if (!currentPolicy) return false;
-    const risk = risks.find(r => r.riskID === currentPolicy.riskID);
-    return risk?.riskName?.toLowerCase().includes("motor") || false;
-  })();
-
-  if (isMotor) {
-    return <MotorPolicyCalculator />
-  }
-
+  // ===== ALL useState hooks =====
   const [showAddSectionModal, setShowAddSectionModal] = useState(false)
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null)
   const [adjCollapse, setAdjCollapse] = useState(true)
@@ -167,41 +162,41 @@ const PolicyCalculator = () => {
 
   const [remarks, setRemarks] = useState("")
   const [normalizedBreakdown, setNormalizedBreakdown] = useState<any | null>(null)
-  const [aggregateTotals, setAggregateTotals] = useState<PolicyAggregateTotals | null>(null) // Typed
+  const [aggregateTotals, setAggregateTotals] = useState<PolicyAggregateTotals | null>(null)
   const [sectionsLoading, setSectionsLoading] = useState(false)
   const [localSectionsSummary, setLocalSectionsSummary] = useState<any | null>(null)
   const [payloadSection, setPayloadSection] = useState<any[] | null>([])
-  const [localSections, setLocalSections] = useState<PolicySection[] | null>(null) // Typed
+  const [localSections, setLocalSections] = useState<PolicySection[] | null>(null)
   const [calculatedRiskMap, setCalculatedRiskMap] = useState<Record<string, any[]>>({})
   const [editedSections, setEditedSections] = useState<number[]>([]);
   const [proposalAdjustmentsResult, setProposalAdjustmentsResult] = useState<any | null>(null)
   const [coverDays, setCoverDays] = useState<number>(365)
   const [proRataResult, setProRataResult] = useState<any | null>(null)
 
-  // Dynamic Sub-Risk Fields
   const [subRiskFields, setSubRiskFields] = useState<any[]>([])
   const [dynamicFieldValues, setDynamicFieldValues] = useState<Record<string, any>>({})
   const [activeCalculationId, setActiveCalculationId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "detail">("list");
   const [loadingSubRisks, setLoadingSubRisks] = useState(false);
-
-  // const [loadingSubRisks, setLoadingSubRisks] = useState(false);
   const [showAllFields, setShowAllFields] = useState(false);
-
-  // Local states for UI feedback
   const [isCalculated, setIsCalculated] = useState(false);
   const [localLoading, setLocalLoading] = useState(false);
+  const [downloadingBrokingSlip, setDownloadingBrokingSlip] = useState(false);
 
-  // Get context from PolicyLayout
-  const { isReadOnly } = useOutletContext<{ isReadOnly: boolean }>() || { isReadOnly: false };
-
-  
-const actualRiskID = currentPolicy?.riskID;
-
-
+  const actualRiskID = currentPolicy?.riskID;
   const sectionsFetchIdRef = useRef(0)
   const viewModeInitializedRef = useRef(false)
 
+  // ===== MOTOR CHECK - DEFINED BEFORE ANY useEffect THAT USES IT =====
+  const isMotor = (() => {
+    if (!currentPolicy) return false;
+    // If risks not loaded yet, assume not motor to prevent blocking
+    if (!risks || risks.length === 0) return false;
+    const risk = risks.find(r => r.riskID === currentPolicy.riskID);
+    return risk?.riskName?.toLowerCase().includes("motor") || false;
+  })();
+
+  // ===== ALL useEffect hooks =====
   useEffect(() => {
     console.log(policyNo);
 
@@ -214,7 +209,6 @@ const actualRiskID = currentPolicy?.riskID;
     setAggregateTotals(null)
     setShowDetailedBreakdown(false)
 
-    // Clear Redux state to prevent stale data
     dispatch(setCalculationBreakdown(null))
     dispatch(setCurrentCalculation(null))
     dispatch(setSectionsSummary(null))
@@ -235,12 +229,10 @@ const actualRiskID = currentPolicy?.riskID;
           if (res.payload && Array.isArray(res.payload)) {
             fields = res.payload;
           } else if (res.payload && typeof res.payload === 'object') {
-            // Handle single object response
             fields = [res.payload];
           }
 
           if (fields.length > 0) {
-            // Filter out fields that don't map to a DB section field
             const validFields = fields.filter((f: any) =>
               f.dbSectionField &&
               f.dbSectionField !== "-" &&
@@ -248,7 +240,7 @@ const actualRiskID = currentPolicy?.riskID;
             );
             setSubRiskFields(validFields)
           } else {
-            setSubRiskFields([]); // ensure we clear if invalid
+            setSubRiskFields([]);
           }
         })
         .catch((err: any) => {
@@ -268,7 +260,6 @@ const actualRiskID = currentPolicy?.riskID;
         const newValues: Record<string, any> = {};
         subRiskFields.forEach(field => {
           const dbField = field.dbSectionField;
-          // Check for exact match or lowercase match (API might return lowercase keys)
           if (firstSection[dbField] !== undefined) {
             newValues[dbField] = firstSection[dbField];
           } else if (firstSection[dbField.toLowerCase()] !== undefined) {
@@ -283,7 +274,6 @@ const actualRiskID = currentPolicy?.riskID;
   useEffect(() => {
     if (!policyNo) return
 
-    // helper to fetch list
     const fetchList = () => {
       setSectionsLoading(true)
       dispatch(fetchPolicyCalculations(policyNo) as any)
@@ -298,37 +288,46 @@ const actualRiskID = currentPolicy?.riskID;
         .finally(() => setSectionsLoading(false));
     }
 
-    // Initial load only
     if (!viewModeInitializedRef.current) {
       const fetchId = ++sectionsFetchIdRef.current
       setLocalSectionsSummary(null)
 
       dispatch(getPolicyByNumber(policyNo) as any)
+      // Don't wait for risks to load - they load in background
       dispatch(getAllRisks({ pageNumber: 1, pageSize: 100 }) as any)
       fetchList()
-    }
-    // If switching back to list view, refresh the list
-    else if (viewMode === 'list') {
+    } else if (viewMode === 'list') {
       fetchList()
     }
 
   }, [dispatch, policyNo, viewMode])
 
+  // ===== FETCH MOTOR CALCULATIONS FOR THIS POLICY =====
+  useEffect(() => {
+    if (!policyNo || !isMotor) {
+      console.log(`⏭️ Skipping motor fetch: policyNo=${policyNo}, isMotor=${isMotor}`);
+      return;
+    }
+    
+    console.log(`🔄 Fetching motor calculations for policy: ${policyNo}`);
+    
+    dispatch(getMotorCalculations(policyNo) as any)
+      .unwrap()
+      .then((data: any[]) => {
+        console.log(`✅ Motor calculations fetched: ${data?.length || 0} records for policy ${policyNo}`);
+        console.log('📊 Full data:', data);
+      })
+      .catch((err: any) => {
+        console.error(`❌ Failed to fetch motor calculations for ${policyNo}:`, err);
+        console.error('Error details:', err.message || err);
+      });
+  }, [policyNo, isMotor, dispatch]);
+
   useEffect(() => {
     const sectionInputs = calculationBreakdown?.inputs?.sectionInputs
     console.log(sectionInputs);
 
-    // If no section inputs, clear the sections ONLY if we are not in 'new calculation' mode (where we might want to manually set sections)
-    // activeCalculationId is null for new calculation. 
-    // But initially it's also null.
-    // So check if we have manually set sections? No.
-    // Check if sections are already empty?
-
     if (!sectionInputs || sectionInputs.length === 0) {
-      // If we are starting a new calculation (activeId null), we might want to PRESERVE localSections if they were copied.
-      // But if we truly have no data, we clear.
-      // Let's assume if viewMode is 'detail' and activeCalculationId is null, we are in "New" mode and might have set localSections manually.
-      // But initially viewMode is 'list'.
       if (viewMode === 'detail' && activeCalculationId === null) {
         return;
       }
@@ -364,7 +363,6 @@ const actualRiskID = currentPolicy?.riskID;
 
   }, [calculationBreakdown?.inputs?.proposalAdjustments])
 
-  // initialize coverDays from currentPolicy (if present)
   useEffect(() => {
     if (currentPolicy && typeof currentPolicy.proRataDays === "number") {
       const start = new Date(currentPolicy.startDate)
@@ -410,6 +408,21 @@ const actualRiskID = currentPolicy?.riskID;
   const policyProductId = currentPolicy && currentPolicy.subRiskID
   const currentProduct = products.find((p) => p.productID === policyProductId)
 
+  const isPolicyMatching = currentPolicy && (currentPolicy.policyNo === policyNo || currentPolicy.proposalNo === policyNo);
+
+  // ===== LOADING STATE =====
+  if (loading?.fetchPolicy || loading?.fetchPolicies || !currentPolicy || !isPolicyMatching) {
+    return (
+      <div className="flex items-center justify-center h-screen w-full bg-white">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-12 w-12 animate-spin text-indigo-600" />
+          <p className="text-gray-500 font-medium">Loading Policy Data...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // ===== FUNCTIONS =====
   const handleAddSection = () => {
     setEditingSectionId(null)
     setShowAddSectionModal(true)
@@ -433,10 +446,9 @@ const actualRiskID = currentPolicy?.riskID;
       ...section
     } = fullsection;
 
-    // --- PAYLOAD SECTIONS ---
     setPayloadSection((prev) => {
       const list = prev ? [...prev] : [];
-      if (editingSectionId == null) {                  // <-- check null/undefined directly
+      if (editingSectionId == null) {
         list.push(fullsection);
       } else {
         setEditedSections(prev =>
@@ -446,13 +458,12 @@ const actualRiskID = currentPolicy?.riskID;
         if (!Number.isNaN(idx) && idx >= 0 && idx < list.length) {
           list[idx] = fullsection;
         } else {
-          list.push(fullsection); // fallback
+          list.push(fullsection);
         }
       }
       return list;
     });
 
-    // --- LOCAL SECTIONS ---
     setLocalSections((prev) => {
       const list = prev ? [...prev] : [];
       if (editingSectionId == null) {
@@ -468,7 +479,6 @@ const actualRiskID = currentPolicy?.riskID;
       return list;
     });
 
-    // --- LOCAL SECTIONS SUMMARY ---
     setLocalSectionsSummary((prev: any) => {
       const copy = prev ? { ...prev } : { sections: [] };
       const sections = copy.sections ? [...copy.sections] : [];
@@ -500,7 +510,7 @@ const actualRiskID = currentPolicy?.riskID;
 
     setShowAddSectionModal(false);
     setEditingSectionId(null);
-    setIsCalculated(false); // Reset calculation status on section change
+    setIsCalculated(false);
     calculateMultiSectionAggregateLocal();
   };
 
@@ -521,7 +531,6 @@ const actualRiskID = currentPolicy?.riskID;
     setIsCalculated(false);
   }
 
-  // Receive full risk array from modal's "Calculate All"
   const handleReceiveFullRiskArray = (sectionID: string, fullRiskArray: any[]) => {
     setCalculatedRiskMap((prev) => ({ ...prev, [sectionID]: fullRiskArray }))
 
@@ -532,13 +541,10 @@ const actualRiskID = currentPolicy?.riskID;
       localSectionsSummary.sections.find((s: any) => s.sectionID === sectionID)
     )
 
-    // Only update localSections if we are explicitly EDITING a specific index. 
-    // If adding (editingSectionId null), do NOT touch localSections (handleSaveSection will handle it).
     if (editingSectionId !== null) {
       setLocalSections((prev) => {
         if (!prev) return prev
         const idx = Number(editingSectionId);
-        // Ensure index is valid
         if (Number.isNaN(idx) || idx < 0 || idx >= prev.length) return prev;
 
         return prev.map((s, i) =>
@@ -568,7 +574,6 @@ const actualRiskID = currentPolicy?.riskID;
     }
   }
 
-  // Build payload for multi-section aggregate (uses calculatedRiskMap when present)
   const buildMultiSectionPayload = () => {
     const authoritativeSections: any[] = localSections
       ? localSections
@@ -590,7 +595,6 @@ const actualRiskID = currentPolicy?.riskID;
     return { ...sectionsForPayload }
   }
 
-  // POST to calculate multi-section aggregate and apply result locally (expects your sectionAggregates response)
   const calculateMultiSectionAggregateLocal = async () => {
     const authoritativeSections: any[] = localSections?.length
       ? localSections
@@ -602,16 +606,14 @@ const actualRiskID = currentPolicy?.riskID;
       toast({
         description: "No sections available to aggregate.",
         variant: "info",
-        duration: 2000,
+        duration: 1000,
       });
-
       return
     }
 
     const payload = buildMultiSectionPayload()
 
     try {
-      // Dispatch your thunk instead of doing fetch here
       const resultAction = await dispatch(calculatePolicyMultiSectionAggregate(payload))
 
       if (calculatePolicyMultiSectionAggregate.rejected.match(resultAction)) {
@@ -628,7 +630,7 @@ const actualRiskID = currentPolicy?.riskID;
       toast({
         description: `Failed to calculate aggregate: ${err?.message ?? err}`,
         variant: "destructive",
-        duration: 2000,
+        duration: 1000,
       });
       console.error("Aggregate calculation failed:", err)
     }
@@ -639,8 +641,6 @@ const actualRiskID = currentPolicy?.riskID;
       calculateMultiSectionAggregateLocal();
   }, [localSections?.length, viewMode])
 
-
-  // Handler that dispatches applyPolicyAdjustments and stores returned amounts locally
   const handleApplyPolicyAdjustments = async () => {
     if (!policyNo && !localSections) {
       console.warn("Applying policy adjustments locally (no policyNo).")
@@ -653,45 +653,41 @@ const actualRiskID = currentPolicy?.riskID;
     }
 
     try {
-      // @ts-ignore
-      const res =
-        (await (dispatch(applyPolicyAdjustments(payload)) as any).unwrap?.())
-
+      const res = await (dispatch(applyPolicyAdjustments(payload)) as any).unwrap?.()
       setProposalAdjustmentsResult(res || null)
 
-      // refresh breakdown if we have a policyNo so UI matches server state (optional)
-      // refresh breakdown if we have a policyNo so UI matches server state (optional)
       if (policyNo && activeCalculationId) {
         await dispatch(getPolicyCalculationBreakdown({ policyNo, detailID: activeCalculationId }) as any)
       }
       toast({
         description: "Policy adjustments applied.",
         variant: "success",
-        duration: 2000,
+        duration: 1000,
       });
     } catch (err: any) {
       console.error("applyPolicyAdjustments failed:", err)
       toast({
         description: "Failed to apply policy adjustments",
         variant: "destructive",
-        duration: 2000,
+        duration: 1000,
       });
     }
   }
-  const netPremium = proposalAdjustmentsResult?.netPremiumDue || calculationBreakdown?.calculationSteps?.proRataCalculations.netPremiumBeforeProRata
+
+  const netPremium = proposalAdjustmentsResult?.netPremiumDue || calculationBreakdown?.calculationSteps?.proRataCalculations?.netPremiumBeforeProRata
+
   useEffect(() => {
     if (netPremium)
       handleCalculateProRata();
-  }, [])
+  }, [netPremium])
 
   const handleCalculateProRata = async () => {
     if (!netPremium || Number(netPremium) <= 0) {
       toast({
-        description: "No net premium available to pro-rate. Run policy adjustments or a calculation first.",
+        description: "No net premium available to pro-rate.",
         variant: "warning",
-        duration: 2000,
+        duration: 1000,
       });
-
       return
     }
 
@@ -699,22 +695,18 @@ const actualRiskID = currentPolicy?.riskID;
       netPremiumDue: Number(netPremium),
       coverDays: Number(coverDays || 0),
     }
-    console.log(payload);
 
     try {
-      // @ts-ignore
-      const res = (await (dispatch(calculatePolicyProRata(payload)) as any).unwrap?.())
+      const res = await (dispatch(calculatePolicyProRata(payload)) as any).unwrap?.()
       setProRataResult(res || null)
 
-      // optionally refresh breakdown if server persisted something
-      // optionally refresh breakdown if server persisted something
       if (policyNo && activeCalculationId) {
         await dispatch(getPolicyCalculationBreakdown({ policyNo, detailID: activeCalculationId }) as any)
       }
       toast({
         description: "Pro-rata calculation complete.",
         variant: "success",
-        duration: 2000,
+        duration: 1000,
       });
 
     } catch (err: any) {
@@ -722,22 +714,31 @@ const actualRiskID = currentPolicy?.riskID;
       toast({
         description: "Failed to calculate pro-rata.",
         variant: "destructive",
-        duration: 2000,
+        duration: 1000,
       });
     }
   }
 
-
-
   const handleCalculate = async (navigateBack = false) => {
-    // If saving and already calculated (for new policy), just navigate
     if (navigateBack && isCalculated && !activeCalculationId) {
       setViewMode('list')
       dispatch(fetchPolicyCalculations(policyNo) as any)
+      toast({
+        description: "Policy saved successfully!",
+        variant: "success",
+        duration: 1000,
+      });
       return
     }
 
-    if (!policyNo || !currentPolicy) return
+    if (!policyNo || !currentPolicy) {
+      toast({
+        description: "Policy number is required.",
+        variant: "destructive",
+        duration: 1000,
+      });
+      return
+    }
 
     const sectionsToCalculate = localSections?.map(({ lastCalculated, proportionRate, ...rest }) => {
       return {
@@ -758,140 +759,95 @@ const actualRiskID = currentPolicy?.riskID;
         }) => riskRest)
       };
     });
-    console.log(editedSections);
-
-
 
     const calculationRequest: CompletePolicyCalculationRequest = {
-      policyNo, // Changed from proposalNo
+      policyNo,
       proposalNo: policyNo,
-      sections: sectionsToCalculate, // Use only current UI state (localSections)
-      proportionRate: currentPolicy.proportionRate,
-      exchangeRate: currentPolicy.exRate,
-      currency: currentPolicy.exCurrency,
+      sections: sectionsToCalculate,
+      proportionRate: currentPolicy.proportionRate || 100,
+      exchangeRate: currentPolicy.exRate || 1,
+      currency: currentPolicy.exCurrency || "NGN",
       coverDays: coverDays || 365,
       ...adjustments,
       calculatedBy: "SYSTEM",
-      remarks,
+      remarks: remarks || "Policy calculation",
     }
-    console.log("full calculation request");
-    console.log(calculationRequest);
 
-
-
+    console.log("Calculation Request:", calculationRequest);
 
     setLocalLoading(true);
 
     try {
-      const hasCompletedCalculation = calculationHistory && calculationHistory.length > 0;
+      let result;
 
-      // 1. UPDATE / RECALCULATE
-      // If we have an active calculation ID selected, we should almost always use PUT to update it.
-      // The only exception might be if it's a "phantom" ID that hasn't been saved to DB yet, but usually list IDs are from DB.
-      // 1. UPDATE / RECALCULATE
       if (activeCalculationId) {
         const activeCalculation = calculationHistory?.find((c: any) => c.detailID === activeCalculationId);
 
-        // Special Case: If editing a "New" calculation on a "PENDING" policy, use the First Calculation endpoint (POST)
         if (activeCalculation?.calculationType === 'New' && currentPolicy?.transSTATUS === 'PENDING') {
-          // POST /api/PolicyAdmin/{policyNo}/calculate/fire/complete
-          console.log('🔵 Using calculatePolicyComplete (POST /api/PolicyAdmin/{policyNo}/calculate/fire/complete)')
-          console.log('Payload:', calculationRequest)
-          await dispatch(calculatePolicyComplete({ policyNo, calculationData: calculationRequest }) as any).unwrap()
-
-          // Update local policy status to "Calculated" to avoid refetching
+          console.log('🔵 Using calculatePolicyComplete (First Calculation)')
+          result = await dispatch(calculatePolicyComplete({ policyNo, calculationData: calculationRequest }) as any).unwrap()
+          
+          toast({
+            description: "Policy calculation completed successfully!",
+            variant: "success",
+            duration: 1000,
+          })
+          
           if (currentPolicy) {
             dispatch(setCurrentPolicy({ ...currentPolicy, transSTATUS: 'Calculated' }))
           }
-
-          // Mark as calculated to disable calculate button and enable save navigation
+          
           setIsCalculated(true)
-
-          toast({
-            description: "Initial policy calculation updated.",
-            variant: "success",
-            duration: 2000,
-          })
         } else {
-          // Standard Update: PUT /api/PolicyAdmin/calculations/fire/{detailID}
-          console.log('🟢 Using recalculatePolicyComplete (PUT /api/PolicyAdmin/calculations/fire/{detailID})')
-          console.log('DetailID:', activeCalculationId)
-          console.log('Payload:', calculationRequest)
+          console.log('🟢 Using recalculatePolicyComplete (Update)')
           const finalPayload = {
             ...calculationRequest,
-            detailID: activeCalculationId, // Required by API validation
+            detailID: activeCalculationId,
           }
-          await dispatch(recalculatePolicyComplete({ policyNo, detailID: activeCalculationId, calculationData: finalPayload }) as any).unwrap()
+          result = await dispatch(recalculatePolicyComplete({ 
+            policyNo, 
+            detailID: activeCalculationId, 
+            calculationData: finalPayload 
+          }) as any).unwrap()
+          
           toast({
-            description: "Policy recalculated successfully.",
+            description: "Policy recalculated successfully!",
             variant: "success",
-            duration: 2000,
+            duration: 1000,
           })
         }
-      }
-      // 2. NEW CALCULATION (No Active ID selected)
-      else {
-        // ALWAYS use Additional Calculation endpoint as per new backend requirement
-        // POST /api/PolicyAdmin/{policyNo}/calculations/fire/additional
-        console.log('🟡 Using calculateAdditionalPolicy (POST /api/PolicyAdmin/{policyNo}/calculations/fire/additional)')
-        console.log('Payload:', calculationRequest)
+      } else {
+        console.log('🟡 Using calculateAdditionalPolicy (New Additional)')
         const additionalPayload = {
           ...calculationRequest,
           calculationType: "Additional"
         }
-        await dispatch(calculateAdditionalPolicy({ policyNo, calculationData: additionalPayload }) as any).unwrap()
+        result = await dispatch(calculateAdditionalPolicy({ 
+          policyNo, 
+          calculationData: additionalPayload 
+        }) as any).unwrap()
+        
         toast({
-          description: "Calculation created successfully.",
+          description: "New calculation created successfully!",
           variant: "success",
-          duration: 2000,
+          duration: 1000,
         })
-
-        // Mark as calculated for new logic
+        
         setIsCalculated(true);
       }
+
+      await dispatch(fetchPolicyCalculations(policyNo) as any).unwrap()
 
       if (navigateBack || isCalculated) {
         setViewMode('list');
       }
 
-      // Refresh list to get the new ID
-      dispatch(fetchPolicyCalculations(policyNo) as any).unwrap().then((calcs: any[]) => {
-        if (calcs && calcs.length > 0) {
-          // Find the one we just created? Or just simple refresh
-          // We might want to stay in detail view or go back to list
-          // Let's stay in detail view, but update active ID if possible.
-        }
-      })
-
-      /*
-      // refresh breakdown
-      if (activeCalculationId) {
-           await dispatch(getPolicyCalculationBreakdown({ policyNo, detailID: activeCalculationId }) as any)
-      }
-      */
-
-      // re-fetch sections summary safely
-      setSectionsLoading(true)
-      /*
-      const fetchId = ++sectionsFetchIdRef.current
-      await Promise.resolve(dispatch(getSectionsSummary(policyNo) as any))
-        .then((res: any) => {
-          const payload = res?.payload ?? res
-          if (payload && sectionsFetchIdRef.current === fetchId) setLocalSectionsSummary(payload)
-        })
-        .catch(() => { })
-        .finally(() => {
-          if (sectionsFetchIdRef.current === fetchId) setSectionsLoading(false)
-        })
-      */
-      setSectionsLoading(false);
-
-    } catch (err) {
+    } catch (err: any) {
       console.error("Calculation failed:", err)
       toast({
-        description: "Calculation failed. See console for details.",
+        description: err?.message || "Calculation failed. Please try again.",
         variant: "destructive",
-        duration: 2000,
+        duration: 3000,
       });
     } finally {
       setLocalLoading(false);
@@ -901,6 +857,43 @@ const actualRiskID = currentPolicy?.riskID;
   const handleCancel = () => {
     navigate(`/underwritings/edit/${policyNo}`)
   }
+
+  const handlePrintBrokingSlip = () => {
+    if (!policyNo) {
+      toast({
+        description: "Policy number is required to print broking slip.",
+        variant: "destructive",
+        duration: 3000,
+      });
+      return;
+    }
+
+    setDownloadingBrokingSlip(true);
+    
+    dispatch(downloadBrokingSlip({ 
+      policyNo: policyNo, 
+      includeSuperseded: false 
+    }) as any)
+      .unwrap()
+      .then(() => {
+        toast({
+          description: "Broking slip downloaded successfully!",
+          variant: "success",
+          duration: 2000,
+        });
+      })
+      .catch((err: any) => {
+        console.error("Failed to download broking slip:", err);
+        toast({
+          description: err || "Failed to download broking slip. Please try again.",
+          variant: "destructive",
+          duration: 3000,
+        });
+      })
+      .finally(() => {
+        setDownloadingBrokingSlip(false);
+      });
+  };
 
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return "N/A"
@@ -986,19 +979,6 @@ const actualRiskID = currentPolicy?.riskID;
     }
   }
 
-  const isPolicyMatching = currentPolicy && (currentPolicy.policyNo === policyNo || currentPolicy.proposalNo === policyNo);
-
-  if (loading?.fetchPolicy || loading?.fetchPolicies || !currentPolicy || !isPolicyMatching || loadingSubRisks) {
-    return (
-      <div className="flex items-center justify-center h-screen w-full bg-white">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-12 w-12 animate-spin text-indigo-600" />
-          <p className="text-gray-500 font-medium">Loading Policy & Risk Data...</p>
-        </div>
-      </div>
-    )
-  }
-
   const breakdown = normalizedBreakdown || calculationBreakdown
 
   const handleCreateDebitNote = (calculationId: string) => {
@@ -1007,92 +987,169 @@ const actualRiskID = currentPolicy?.riskID;
     })
   }
 
+  // ==================== LIST VIEW ====================
   if (viewMode === 'list') {
+    const isMotorPolicy = isMotor;
+    
+    // 🔥 Filter motor calculations for THIS policy only
+    const motorCalculationsForThisPolicy = motorCalculationHistory?.filter(
+      (calc: any) => calc.policyNo === policyNo || calc.proposalNo === policyNo
+    ) || [];
+    
+    // Debug logging
+    console.log(`📊 Motor calculations for ${policyNo}:`, motorCalculationsForThisPolicy.length);
+    console.log(`📊 All motor calculations in store:`, motorCalculationHistory?.length || 0);
+    
     return (
       <div className="pc-container">
         <div className="pc-header-container mb-8">
           <div className="pc-header flex justify-between items-center pb-4 border-b border-gray-200">
             <div>
               <h1>Policy Details</h1>
+              {isMotorPolicy && (
+                <span className="ml-2 text-sm bg-blue-100 text-blue-800 px-2 py-1 rounded">Motor Policy</span>
+              )}
             </div>
-            <div className="pc-header-actions">
-              <Button onClick={handleCancel} variant="outline">
+            
+            <div className="pc-header-actions flex gap-2">
+              {/* <Button 
+                onClick={handlePrintBrokingSlip}
+                variant="outline"
+                className="border-blue-500 text-blue-600 hover:bg-blue-50"
+                disabled={downloadingBrokingSlip}
+              >
+                {downloadingBrokingSlip ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Printer className="w-4 h-4 mr-2" />
+                )}
+                {downloadingBrokingSlip ? "Downloading..." : "Print Broking Slip"}
+              </Button> */}
+
+{/*               <Button onClick={handleCancel} variant="outline">
                 Back to Policy
               </Button>
-              {/* {!isReadOnly && (
-                <Button type="button" onClick={() => {
-                  // Same pattern as "View" button, but don't fetch breakdown
-                  setActiveCalculationId(null);
-
-                  // Clear old calculation data
-                  dispatch(setCalculationBreakdown(null));
-                  dispatch(setCurrentCalculation(null));
-                  dispatch(setSectionsSummary(null)); // Clear store summary if exists
-
-                  // Clear UI states
-                  setLocalSections([]);
-                  setLocalSectionsSummary(null);
-                  setAggregateTotals(null);
-                  setProRataResult(null);
-                  setProposalAdjustmentsResult(null);
-                  setAdjustments({ otherDiscountsRate: 0, otherLoadingsRate: 0 });
-                  setCalculatedRiskMap({});
-                  setSectionsLoading(false); // Ensure loading is false
-
-                  setViewMode('detail');
-                }}>
-                  Add New Details
-                </Button>
-              )} */}
-            </div>
+ */}            </div>
           </div>
 
           <div className="pc-content mt-6">
-            {calculationHistory && calculationHistory.length > 0 ? (
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs text-gray-700 uppercase bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3">Date</th>
-                    <th className="px-6 py-3">Type</th>
-                    <th className="px-6 py-3">Sum Insured</th>
-                    <th className="px-6 py-3">Total Premium</th>
-                    <th className="px-6 py-3">Status</th>
-                    <th className="px-6 py-3">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {calculationHistory.map((calc) => (
-                    <tr key={calc.detailID} className="bg-white border-b hover:bg-gray-50">
-                      <td className="px-6 py-4">{new Date(calc.calculatedOn).toLocaleDateString()}</td>
-                      <td className="px-6 py-4">{calc.calculationType}</td>
-                      <td className="px-6 py-4">{formatCurrency(calc.totalSumInsured)}</td>
-                      <td className="px-6 py-4">{formatCurrency(calc.totalPremium)}</td>
-                      <td className="px-6 py-4">{calc.status}</td>
-                      <td className="px-6 py-4">
-                        <div className="flex gap-2">
-
-                          <Button size="sm" variant="outline" onClick={() => {
-                            setActiveCalculationId(calc.detailID);
-                            dispatch(getPolicyCalculationBreakdown({ policyNo, detailID: calc.detailID }) as any);
-                            setViewMode('detail');
-                          }}>
-                            {isReadOnly ? "View" : "Update"}
-                          </Button>
-                          {!isReadOnly && (
-                            <Button size="sm" variant="secondary" onClick={() => handleCreateDebitNote(calc.detailID)}>
-                              Debit Note
-                            </Button>
-                          )}
-                        </div>
-                      </td>
+            {/* MOTOR CALCULATIONS LIST */}
+            {isMotorPolicy ? (
+              motorCalculationsForThisPolicy.length > 0 ? (
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-gray-700 uppercase bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3">Date</th>
+                      <th className="px-6 py-3">Type</th>
+                      <th className="px-6 py-3">Vehicles</th>
+                      <th className="px-6 py-3">Total Premium</th>
+                      <th className="px-6 py-3">Status</th>
+                      <th className="px-6 py-3">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {motorCalculationsForThisPolicy.map((calc: any) => (
+                      <tr key={calc.detailID} className="bg-white border-b hover:bg-gray-50">
+                        <td className="px-6 py-4">{new Date(calc.calculatedOn).toLocaleDateString()}</td>
+                        <td className="px-6 py-4">{calc.calculationType || "Motor"}</td>
+                        <td className="px-6 py-4">{calc.vehicleCount || 0}</td>
+                        <td className="px-6 py-4">{formatCurrency(calc.totalPremium || 0)}</td>
+                        <td className="px-6 py-4">
+                          <span className={`px-2 py-1 rounded text-xs ${
+                            calc.status === 'Completed' ? 'bg-green-100 text-green-800' :
+                            calc.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' :
+                            'bg-gray-100 text-gray-800'
+                          }`}>
+                            {calc.status || 'Draft'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex gap-2">
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              onClick={() => {
+                                // 🔥 Navigate to motor calculator with this specific calculation
+                                navigate(`/underwritings/edit/${policyNo}/motor/${calc.detailID}`)
+                              }}
+                            >
+                              {isReadOnly ? "View" : "Update"}
+                            </Button>
+                            {!isReadOnly && (
+                              <Button 
+                                size="sm" 
+                                variant="secondary" 
+                                onClick={() => handleCreateDebitNote(calc.detailID)}
+                              >
+                                Do Invoice
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="text-center py-10 text-gray-500">
+                  No motor calculations found for this policy.
+                  <div className="mt-4">
+                    <Button 
+                      onClick={() => navigate(`/underwritings/edit/${policyNo}/motor`)}
+                      variant="outline"
+                    >
+                      Go to Motor Calculator
+                    </Button>
+                  </div>
+                </div>
+              )
             ) : (
-              <div className="text-center py-10 text-gray-500">
-                No calculations found. Click "New Calculation" to start.
-              </div>
+              // NON-MOTOR CALCULATIONS LIST
+              calculationHistory && calculationHistory.length > 0 ? (
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-gray-700 uppercase bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3">Date</th>
+                      <th className="px-6 py-3">Type</th>
+                      <th className="px-6 py-3">Sum Insured</th>
+                      <th className="px-6 py-3">Total Premium</th>
+                      <th className="px-6 py-3">Status</th>
+                      <th className="px-6 py-3">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {calculationHistory.map((calc) => (
+                      <tr key={calc.detailID} className="bg-white border-b hover:bg-gray-50">
+                        <td className="px-6 py-4">{new Date(calc.calculatedOn).toLocaleDateString()}</td>
+                        <td className="px-6 py-4">{calc.calculationType}</td>
+                        <td className="px-6 py-4">{formatCurrency(calc.totalSumInsured)}</td>
+                        <td className="px-6 py-4">{formatCurrency(calc.totalPremium)}</td>
+                        <td className="px-6 py-4">{calc.status}</td>
+                        <td className="px-6 py-4">
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline" onClick={() => {
+                              setActiveCalculationId(calc.detailID);
+                              dispatch(getPolicyCalculationBreakdown({ policyNo, detailID: calc.detailID }) as any);
+                              setViewMode('detail');
+                            }}>
+                              {isReadOnly ? "View" : "Update"}
+                            </Button>
+                            {!isReadOnly && (
+                              <Button size="sm" variant="secondary" onClick={() => handleCreateDebitNote(calc.detailID)}>
+                                Do Invoice
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="text-center py-10 text-gray-500">
+                  No calculations found. Click "New Calculation" to start.
+                </div>
+              )
             )}
           </div>
         </div>
@@ -1100,17 +1157,17 @@ const actualRiskID = currentPolicy?.riskID;
     )
   }
 
+  // ==================== DETAIL VIEW ====================
   return (
     <>
       <div className="pc-container">
-
         <div className="pc-header-container mb-8">
           <div className="pc-header flex justify-between items-center pb-4 border-b border-gray-200">
             <div>
               <h1>Policy Details {activeCalculationId ? "(Edit)" : "(New)"}</h1>
             </div>
-            <div className="pc-header-actions">
-              <Button onClick={() => navigate(-1)} variant="outline">
+            <div className="pc-header-actions flex gap-2">
+              <Button onClick={() => setViewMode('list')} variant="outline">
                 {isReadOnly ? "Back" : "Cancel"}
               </Button>
               {!isReadOnly && (
@@ -1125,9 +1182,9 @@ const actualRiskID = currentPolicy?.riskID;
                       currentPolicy?.transSTATUS === 'Calculated'
                     }
                   >
-                    {localLoading || loading?.calculate || loading?.calculateGeneric
-                      ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Calculating...</>
-                      : (isCalculated && !activeCalculationId) ? "Calculated" : "Calculate"}
+                    {localLoading || loading?.calculate || loading?.calculateGeneric ? (
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Calculating...</>
+                    ) : (isCalculated && !activeCalculationId) ? "Calculated" : "Calculate"}
                   </Button>
                   <Button
                     onClick={() => handleCalculate(true)}
@@ -1140,9 +1197,9 @@ const actualRiskID = currentPolicy?.riskID;
                     }
                     className="bg-green-600 hover:bg-green-700"
                   >
-                    {localLoading || loading?.updatePolicy || loading?.createPolicy
-                      ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
-                      : "Save Policy"}
+                    {localLoading || loading?.updatePolicy || loading?.createPolicy ? (
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+                    ) : "Save Policy"}
                   </Button>
                 </>
               )}
@@ -1203,7 +1260,6 @@ const actualRiskID = currentPolicy?.riskID;
           )}
         </div>
 
-
         {error?.calculate && <div className="pc-error-message">{error.calculate}</div>}
         {success?.calculate && <div className="pc-success-message">Calculation completed successfully!</div>}
 
@@ -1216,7 +1272,7 @@ const actualRiskID = currentPolicy?.riskID;
                 {localSectionsSummary?.sections && localSectionsSummary.length > 0
                   ? getLatestSectionSummaries(localSectionsSummary).length
                   : (localSections && localSections.length) || 0}
-                {/* Removed sections.length fallback */})
+                )
               </h3>
               {!isReadOnly && (
                 <Button onClick={handleAddSection} size="sm">
@@ -1232,12 +1288,12 @@ const actualRiskID = currentPolicy?.riskID;
                   ? localSections
                   : summaryList && summaryList.length > 0
                     ? summaryList
-                    : [] // Changed from sections to []
+                    : []
 
               if (sectionsLoading) {
                 return (
                   <div className="pc-no-sections pc-loading-sections">
-                    <p>Loading sections… {sectionsLoading}</p>
+                    <p>Loading sections…</p>
                   </div>
                 )
               }
@@ -1250,7 +1306,6 @@ const actualRiskID = currentPolicy?.riskID;
                 )
               }
 
-              // --- TABLE UI START ---
               return (
                 <div className="pc-sections-table-wrap">
                   <table className="pc-sections-table" role="table" aria-label="Sections">
@@ -1270,8 +1325,7 @@ const actualRiskID = currentPolicy?.riskID;
                         const id = index
                         const name = section.sectionName ?? "Unnamed Section"
                         const location = section.location ?? ""
-                        /* const itemCount = (calculatedRiskMap[id] ?? section.riskItemCount ?? section.riskItems?.length ?? 0) || 0 */
-                        const sumInsured = section.sectionSumInsured ?? section.sectionSumInsured ?? 0
+                        const sumInsured = section.sectionSumInsured ?? 0
                         const premium = section.sectionGrossPremium ?? section.sectionPremium ?? 0
                         const lastCalc = section.lastCalculated ?? null
 
@@ -1292,7 +1346,7 @@ const actualRiskID = currentPolicy?.riskID;
                                   <Button
                                     onClick={() => handleDeleteSection(id)}
                                     size="sm"
-                                    variant="outline" // Ensuring outline variant
+                                    variant="outline"
                                     className="pc-delete-btn"
                                   >
                                     Delete
@@ -1307,7 +1361,6 @@ const actualRiskID = currentPolicy?.riskID;
                   </table>
                 </div>
               )
-              // --- TABLE UI END ---
             })()}
 
             {aggregateTotals && (
@@ -1315,7 +1368,6 @@ const actualRiskID = currentPolicy?.riskID;
                 <br />
                 <div className="pc-sections-summary">
                   <h3>Sections Totals</h3>
-
                   <div className="pc-results-grid">
                     <div className="pc-result-item">
                       <Label>Total Sum Insured</Label>
@@ -1358,9 +1410,6 @@ const actualRiskID = currentPolicy?.riskID;
                         ? "otherDiscountsRate"
                         : name.toLowerCase().replace(/[^a-z0-9]/g, "") + "Rate";
 
-                      // Specific mapping for known keys if they appear in proposal level
-                      if (name.toUpperCase().includes("SPECIAL")) { /* key = 'specialDiscountRate' */ }
-
                       return (
                         <div className="pc-adjustment-field" key={key}>
                           <Label htmlFor={key}>{name} (%)</Label>
@@ -1391,7 +1440,6 @@ const actualRiskID = currentPolicy?.riskID;
                     />
                     <div style={{ fontSize: 12, color: "#666" }}>Used for pro-rata calculation</div>
                   </div>
-
                 </div>
 
                 <div className="pc-adjustment-section">
@@ -1424,32 +1472,25 @@ const actualRiskID = currentPolicy?.riskID;
                         Apply Policy Adjustments
                       </Button>
                     )}
-                    {/*             <Button onClick={handleApplyAndCalculate} size="sm">
-              Apply & Calculate Policy
-            </Button>
- */}{" "}
                     {!isReadOnly && (
                       <Button onClick={handleCalculateProRata} size="sm" variant="outline">
                         Calculate Pro-Rata
                       </Button>
                     )}
-                    {/*             <Button onClick={handleProRataAndCalculate} size="sm">
-              Pro-Rata & Calculate Policy
-            </Button>
- */}{" "}
                   </div>
-
                 </div>
               </div>
             }
-            {/* Show policy-adjustments response (if present) */}
-            {(calculationBreakdown?.calculationSteps?.proposalAdjustments?.discountsApplied.length > 0 || calculationBreakdown?.calculationSteps?.proposalAdjustments?.loadingsApplied.length > 0 || proposalAdjustmentsResult) && (
+
+            {/* Show policy-adjustments response */}
+            {(calculationBreakdown?.calculationSteps?.proposalAdjustments?.discountsApplied?.length > 0 || 
+              calculationBreakdown?.calculationSteps?.proposalAdjustments?.loadingsApplied?.length > 0 || 
+              proposalAdjustmentsResult) && (
               <div className="pc-proposal-adjustments-card">
                 <div className="pc-card-header">
                   <h4>Policy Adjustments</h4>
                   <span className="pc-badge success">Applied</span>
                 </div>
-
                 <div className="pc-card-body pc-two-column">
                   <div className="pc-summary-column">
                     <div className="pc-summary-row">
@@ -1473,12 +1514,12 @@ const actualRiskID = currentPolicy?.riskID;
             )}
 
             {/* Pro Rata Result Card */}
-            {(proRataResult) && (
+            {proRataResult && (
               <div className="pc-pro-rata-card">
                 <div className="pc-card-header">
                   <h4>Pro-Rata</h4>
-                  <span className={`pc-badge ${(proRataResult?.isProRated) ? "info" : "muted"}`}>
-                    {(proRataResult?.isProRated) ? "Pro-Rated" : "Not Pro-Rated"}
+                  <span className={`pc-badge ${proRataResult?.isProRated ? "info" : "muted"}`}>
+                    {proRataResult?.isProRated ? "Pro-Rated" : "Not Pro-Rated"}
                   </span>
                 </div>
                 <div className="pc-card-body pc-pro-rata-grid">
@@ -1499,40 +1540,6 @@ const actualRiskID = currentPolicy?.riskID;
             )}
           </div>
 
-          <div className="flex gap-4 w-full">
-                  <Button
-                    onClick={() => handleCalculate(false)}
-                    disabled={
-                      localLoading ||
-                      loading?.calculate ||
-                      loading?.calculateGeneric ||
-                      (isCalculated && !activeCalculationId) ||
-                      currentPolicy?.transSTATUS === 'Calculated'
-                    }
-                     className="w-full"
-                  >
-                    {localLoading || loading?.calculate || loading?.calculateGeneric
-                      ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Calculating...</>
-                      : (isCalculated && !activeCalculationId) ? "Calculated" : "Calculate"}
-                  </Button>
-                  <Button
-                    onClick={() => handleCalculate(true)}
-                    disabled={
-                      localLoading ||
-                      loading?.updatePolicy ||
-                      loading?.createPolicy ||
-                      loading?.calculate ||
-                      loading?.calculateGeneric
-                    }
-                    className="bg-green-600 hover:bg-green-700 w-full"
-                  >
-                    {localLoading || loading?.updatePolicy || loading?.createPolicy
-                      ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
-                      : "Save Policy"}
-                  </Button>
-          </div>
-
-          {/* Calculation Results & Breakdown */}
           {/* Calculation Results & Breakdown */}
           {(currentCalculation || breakdown) && (
             <div className="pc-calculation-results">
@@ -1596,7 +1603,6 @@ const actualRiskID = currentPolicy?.riskID;
               ) : (
                 breakdown && (
                   <div className="pc-detailed-breakdown">
-                    {/* Section Calculations */}
                     {breakdown.calculationSteps?.sectionCalculations?.map((sectionCalc: any) => (
                       <div key={sectionCalc.sectionID} className="pc-breakdown-section">
                         <h4>Section: {sectionCalc.sectionName}</h4>
@@ -1626,7 +1632,7 @@ const actualRiskID = currentPolicy?.riskID;
                                   ))
                                 ) : (
                                   <tr>
-                                    <td colSpan={5} className="text-center py-4 text-muted-foreground p-4 text-gray-500">
+                                    <td colSpan={5} className="text-center py-4 text-gray-500">
                                       No risk items details available.
                                     </td>
                                   </tr>
@@ -1643,8 +1649,7 @@ const actualRiskID = currentPolicy?.riskID;
             </div>
           )}
         </div>
-
-      </div >
+      </div>
 
       <AddPolicySectionModal
         isOpen={showAddSectionModal}

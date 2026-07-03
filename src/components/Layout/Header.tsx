@@ -9,7 +9,15 @@ import {
   User,
   Shield,
   ChevronDown,
-  ChevronRight,
+  Home,
+  Users,
+  FileText,
+  PenTool,
+  Scale,
+  RefreshCw,
+  UserCog,
+  LayoutDashboard,
+  Lock,
 } from "lucide-react";
 import { Button } from "../ui/new-button";
 import type { RootState, AppDispatch } from "../../features/store";
@@ -18,31 +26,9 @@ import { SERVER_URL } from "../../utils/constants";
 
 const Header: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [csuOpen, setCsuOpen] = useState(false);
-  const [quotationsOpen, setQuotationsOpen] = useState(false);
-  const [underwritingOpen, setUnderwritingOpen] = useState(false);
-  const [claimsOpen, setClaimsOpen] = useState(false);
-  const [reinsuranceOpen, setReinsuranceOpen] = useState(false);
-
-  const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
-    // Quotations submenus
-    quotations: false,
-    pendingQuotations: false,
-    // Underwriting submenus
-    policyAdmin: false,
-    renewals: false,
-    endorsements: false,
-    // Reinsurance submenus
-    facultativeInwards: false,
-    facultativeOutwards: false,
-    treaties: false,
-    authorization: false,
-    maintenance: false,
-    // Claims submenus
-    claimsNotifications: false,
-    claimsReserved: false,
-    claimsPayments: false,
-  });
+  const [time, setTime] = useState(0);
+  const [mousePosition, setMousePosition] = useState({ x: 50, y: 50 });
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -61,6 +47,29 @@ const Header: React.FC = () => {
     user?.role === "admin" ||
     user?.isAdmin === true ||
     user?.userType === "admin";
+
+  // Animated background effects
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTime((prev) => (prev + 1) % 360);
+    }, 50);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Mouse move effect for interactive background
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      const sidebar = document.getElementById("mobile-sidebar");
+      if (sidebar) {
+        const rect = sidebar.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        setMousePosition({ x, y });
+      }
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, []);
 
   // Fetch risks when needed
   const fetchRisksIfNeeded = () => {
@@ -83,300 +92,263 @@ const Header: React.FC = () => {
   const EXTERNAL_MODULE_URL =
     "https://sterlingquotestest.newgibsonline.com/login";
 
+  // Navigation items with icons
   const navItems = [
     {
-      title: "Home",
+      title: "Dashboard",
       link: "/dashboard",
-      icon: "🏠",
+      icon: LayoutDashboard,
       show: true,
       external: false,
     },
-    // CSU: temporarily redirects to external app — original internal link: "/csu"
     {
       title: "CSU",
       link: EXTERNAL_MODULE_URL,
-      icon: "👥",
+      icon: Users,
       show: true,
       external: true,
     },
-    // Quotation: internal route
-    {
-      title: "Quotation",
-      link: "/quotations",
-      icon: "📄",
-      show: true,
-      external: false,
-    },
+    // {
+    //   title: "Quotation",
+    //   link: "/quotations",
+    //   icon: FileText,
+    //   show: true,
+    //   external: false,
+    //   hasDropdown: true,
+    //   dropdownKey: "quotations",
+    // },
     {
       title: "Underwriting",
       link: "/underwritings",
-      icon: "🔒",
+      icon: PenTool,
       show: true,
       external: false,
+      hasDropdown: true,
+      dropdownKey: "underwriting",
     },
     {
       title: "Claims",
       link: "/claims",
-      icon: "⚖️",
+      icon: Scale,
       show: true,
       external: false,
+      hasDropdown: true,
+      dropdownKey: "claims",
     },
     {
       title: "Reinsurance",
       link: "/reinsurance",
-      icon: "🔄",
+      icon: RefreshCw,
       show: true,
       external: false,
+      hasDropdown: true,
+      dropdownKey: "reinsurance",
     },
     {
       title: "Security",
       link: "/security",
-      icon: "🛡️",
+      icon: Lock,
       show: true,
       external: false,
+      hasDropdown: true,
+      dropdownKey: "security",
     },
     {
       title: "Admin",
       link: "/admin",
-      icon: "⚙️",
+      icon: UserCog,
       show: isAdmin,
       external: false,
-    },
-  ];
-
-  // CSU menu items (static - no risks)
-  const csuItems = [
-    { title: "Customers",    link: EXTERNAL_MODULE_URL , icon: "📦" },
-   
-  ];
-
-  // Quotations dynamic risk items
-  const quotationsSubItems = [
-    { title: "All Quotations", link: "/quotations" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/quotations/quotes/${risk.riskID}`,
-    })),
-  ];
-
-  const pendingQuotationsSubItems = [
-    { title: "All Pending", link: "/quotations/pending" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/quotations/pending/${risk.riskID}`,
-    })),
-  ];
-
-  // Underwriting dynamic risk items
-  const policyAdminSubItems = [
-    { title: "All Policies", link: "/underwritings" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/underwritings/${risk.riskID}`,
-    })),
-  ];
-
-  const renewalsSubItems = [
-    { title: "All Renewals", link: "/underwritings/renewals" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/underwritings/renewals/${risk.riskID}`,
-    })),
-  ];
-
-  const endorsementsSubItems = [
-    { title: "All Endorsements", link: "/underwritings/endorsements" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/underwritings/endorsements/${risk.riskID}`,
-    })),
-  ];
-
-  // Reinsurance dynamic risk items
-  const facultativeInwardsSubItems = [
-    { title: "All Inwards", link: "/reinsurance/facultative-inwards" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/reinsurance/facultative-inwards/${risk.riskID}`,
-    })),
-  ];
-
-  const facultativeOutwardsSubItems = [
-    { title: "All Outwards", link: "/reinsurance/facultative-outwards" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/reinsurance/facultative-outwards/${risk.riskID}`,
-    })),
-  ];
-
-  const authorizationSubItems = [
-    { title: "All Authorizations", link: "/reinsurance/authorization" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/reinsurance/authorization/${risk.riskID}`,
-    })),
-  ];
-
-  // Claims dynamic risk items
-  const claimsNotificationsSubItems = [
-    { title: "All Notifications", link: "/claims/notifications" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/claims/notifications/${risk.riskID}`,
-    })),
-  ];
-
-  const claimsReservedSubItems = [
-    { title: "All Reserved", link: "/claims/reserved" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/claims/reserved/${risk.riskID}`,
-    })),
-  ];
-
-  const claimsPaymentsSubItems = [
-    { title: "All Payments", link: "/claims/payments" },
-    ...(risks || []).map((risk: any) => ({
-      title: risk.riskName,
-      link: `/claims/payments/${risk.riskID}`,
-    })),
-  ];
-
-  // Reinsurance dropdown items
-  const reinsuranceItems = [
-    {
-      title: "Enquiries/Approval",
-      link: "/reinsurance/enquiries-approval",
-      icon: "📋",
-      hasDropdown: false,
-    },
-    {
-      title: "Facultative Inwards",
-      icon: "📥",
       hasDropdown: true,
-      dropdownKey: "facultativeInwards",
-      subItems: facultativeInwardsSubItems,
+      dropdownKey: "admin",
     },
-    {
-      title: "Facultative Outwards",
-      icon: "📤",
-      hasDropdown: true,
-      dropdownKey: "facultativeOutwards",
-      subItems: facultativeOutwardsSubItems,
+  ];
+
+  // Dropdown items for each section
+  const dropdownItems = {
+    // quotations: {
+    //   sections: [
+    //     {
+    //       title: "Quotations",
+    //       items: [
+    //         { title: "All Quotations", link: "/quotations" },
+    //         ...(risks || []).map((risk: any) => ({
+    //           title: risk.riskName,
+    //           link: `/quotations/quotes/${risk.riskID}`,
+    //         })),
+    //       ],
+    //     },
+    //     {
+    //       title: "Pending Quotations",
+    //       items: [
+    //         { title: "All Pending", link: "/quotations/pending" },
+    //         ...(risks || []).map((risk: any) => ({
+    //           title: risk.riskName,
+    //           link: `/quotations/pending/${risk.riskID}`,
+    //         })),
+    //       ],
+    //     },
+    //   ],
+    //   extraLinks: [{ title: "Convert to Policy", link: "/quotations/convert-to-policy" }],
+    // },
+    underwriting: {
+      sections: [
+        {
+          title: "Policy Admin",
+          items: [
+            { title: "All Policies", link: "/underwritings" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/underwritings/${risk.riskID}`,
+            })),
+          ],
+        },
+        {
+          title: "Policy Renewals",
+          items: [
+            { title: "All Renewals", link: "/underwritings/renewals" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/underwritings/renewals/${risk.riskID}`,
+            })),
+          ],
+        },
+        {
+          title: "Endorsements",
+          items: [
+            { title: "All Endorsements", link: "/underwritings/endorsements" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/underwritings/endorsements/${risk.riskID}`,
+            })),
+          ],
+        },
+      ],
+      extraLinks: [{ title: "Convert Quotes", link: "/underwritings/convert-quotes" }],
     },
-    {
-      title: "Treaties",
-      icon: "📜",
-      hasDropdown: true,
-      dropdownKey: "treaties",
-      subItems: [
+    claims: {
+      sections: [
         {
-          title: "Process Underwriting Treaty",
-          link: "/reinsurance/treaties/process-underwriting-treaty",
+          title: "Notifications",
+          items: [
+            { title: "All Notifications", link: "/claims/notifications" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/claims/notifications/${risk.riskID}`,
+            })),
+          ],
         },
         {
-          title: "RI Distribution",
-          link: "/reinsurance/treaties/ri-distribution",
+          title: "Reserved",
+          items: [
+            { title: "All Reserved", link: "/claims/reserved" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/claims/reserved/${risk.riskID}`,
+            })),
+          ],
         },
         {
-          title: "Final RI Distribution",
-          link: "/reinsurance/treaties/final-ri-distribution",
-        },
-        {
-          title: "Process Claims Paid",
-          link: "/reinsurance/treaties/process-claims-paid",
-        },
-        {
-          title: "Claims Paid Recoveries",
-          link: "/reinsurance/treaties/claims-paid-recoveries",
-        },
-        {
-          title: "Process Outstanding Claims",
-          link: "/reinsurance/treaties/process-outstanding-claims",
-        },
-        {
-          title: "Outstanding Claims Recoveries",
-          link: "/reinsurance/treaties/outstanding-claims-recoveries",
-        },
-        {
-          title: "Premium and Losses Summary",
-          link: "/reinsurance/treaties/premium-losses-summary",
-        },
-        {
-          title: "Premium Adjustment and Profit Commission",
-          link: "/reinsurance/treaties/premium-adjustment-profit-commission",
+          title: "Payments",
+          items: [
+            { title: "All Payments", link: "/claims/payments" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/claims/payments/${risk.riskID}`,
+            })),
+          ],
         },
       ],
     },
-    {
-      title: "Authorization",
-      icon: "✓",
-      hasDropdown: true,
-      dropdownKey: "authorization",
-      subItems: authorizationSubItems,
-    },
-    {
-      title: "Maintenance",
-      icon: "⚙️",
-      hasDropdown: true,
-      dropdownKey: "maintenance",
-      subItems: [
+    reinsurance: {
+      sections: [
         {
-          title: "Treaty Distribution",
-          link: "/reinsurance/maintenance/treaty-distribution",
+          title: "Enquiries/Approval",
+          items: [{ title: "Enquiries/Approval", link: "/reinsurance/enquiries-approval" }],
         },
         {
-          title: "Bond Quota Share Rates",
-          link: "/reinsurance/maintenance/bond-quota-share-rates",
+          title: "Facultative Inwards",
+          items: [
+            { title: "All Inwards", link: "/reinsurance/facultative-inwards" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/reinsurance/facultative-inwards/${risk.riskID}`,
+            })),
+          ],
         },
         {
-          title: "Risk Profile Ranges",
-          link: "/reinsurance/maintenance/risk-profile-ranges",
+          title: "Facultative Outwards",
+          items: [
+            { title: "All Outwards", link: "/reinsurance/facultative-outwards" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/reinsurance/facultative-outwards/${risk.riskID}`,
+            })),
+          ],
         },
         {
-          title: "Treaty Proportion Rules",
-          link: "/reinsurance/maintenance/treaty-proportion-rules",
+          title: "Treaties",
+          items: [
+            { title: "Process Underwriting Treaty", link: "/reinsurance/treaties/process-underwriting-treaty" },
+            { title: "RI Distribution", link: "/reinsurance/treaties/ri-distribution" },
+            { title: "Final RI Distribution", link: "/reinsurance/treaties/final-ri-distribution" },
+            { title: "Process Claims Paid", link: "/reinsurance/treaties/process-claims-paid" },
+            { title: "Claims Paid Recoveries", link: "/reinsurance/treaties/claims-paid-recoveries" },
+            { title: "Process Outstanding Claims", link: "/reinsurance/treaties/process-outstanding-claims" },
+            { title: "Outstanding Claims Recoveries", link: "/reinsurance/treaties/outstanding-claims-recoveries" },
+            { title: "Premium and Losses Summary", link: "/reinsurance/treaties/premium-losses-summary" },
+            { title: "Premium Adjustment and Profit Commission", link: "/reinsurance/treaties/premium-adjustment-profit-commission" },
+          ],
         },
         {
-          title: "Excess of Loss Treaty Rules",
-          link: "/reinsurance/maintenance/excess-of-loss-treaty-rules",
+          title: "Authorization",
+          items: [
+            { title: "All Authorizations", link: "/reinsurance/authorization" },
+            ...(risks || []).map((risk: any) => ({
+              title: risk.riskName,
+              link: `/reinsurance/authorization/${risk.riskID}`,
+            })),
+          ],
         },
         {
-          title: "Loss Ratio Range",
-          link: "/reinsurance/maintenance/loss-ratio-range",
-        },
-        {
-          title: "Risk Classification",
-          link: "/reinsurance/maintenance/risk-classification",
+          title: "Maintenance",
+          items: [
+            { title: "Treaty Distribution", link: "/reinsurance/maintenance/treaty-distribution" },
+            { title: "Bond Quota Share Rates", link: "/reinsurance/maintenance/bond-quota-share-rates" },
+            { title: "Risk Profile Ranges", link: "/reinsurance/maintenance/risk-profile-ranges" },
+            { title: "Treaty Proportion Rules", link: "/reinsurance/maintenance/treaty-proportion-rules" },
+            { title: "Excess of Loss Treaty Rules", link: "/reinsurance/maintenance/excess-of-loss-treaty-rules" },
+            { title: "Loss Ratio Range", link: "/reinsurance/maintenance/loss-ratio-range" },
+            { title: "Risk Classification", link: "/reinsurance/maintenance/risk-classification" },
+          ],
         },
       ],
     },
-  ];
-
-  // Claims dropdown items
-  const claimsItems = [
-    {
-      title: "Notifications",
-      icon: "🔔",
-      hasDropdown: true,
-      dropdownKey: "claimsNotifications",
-      subItems: claimsNotificationsSubItems,
+    security: {
+      sections: [
+        {
+          title: "Security",
+          items: [
+            { title: "Manage Users", link: "/security/users" },
+            { title: "Manage Roles", link: "/security/roles" },
+            { title: "Manage Permissions", link: "/security/permissions" },
+          ],
+        },
+      ],
     },
-    {
-      title: "Reserved",
-      icon: "🗂️",
-      hasDropdown: true,
-      dropdownKey: "claimsReserved",
-      subItems: claimsReservedSubItems,
+    admin: {
+      sections: [
+        {
+          title: "Admin",
+          items: [
+            { title: "Overview", link: "/admin" },
+            { title: "Company", link: "/admin/company" },
+            { title: "Security", link: "/admin/security" },
+          ],
+        },
+      ],
     },
-    {
-      title: "Payments",
-      icon: "💳",
-      hasDropdown: true,
-      dropdownKey: "claimsPayments",
-      subItems: claimsPaymentsSubItems,
-    },
-  ];
+  };
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -388,137 +360,132 @@ const Header: React.FC = () => {
   // Close mobile menu on route change
   useEffect(() => {
     setMenuOpen(false);
-    setCsuOpen(false);
-    setQuotationsOpen(false);
-    setUnderwritingOpen(false);
-    setClaimsOpen(false);
-    setReinsuranceOpen(false);
+    setOpenDropdown(null);
   }, [location.pathname]);
 
-  const toggleSubmenu = (key: string) => {
+  const toggleDropdown = (key: string) => {
     // Fetch risks if opening a dynamic section
     if (
       key === "quotations" ||
-      key === "pendingQuotations" ||
-      key === "policyAdmin" ||
-      key === "renewals" ||
-      key === "endorsements" ||
-      key === "facultativeInwards" ||
-      key === "facultativeOutwards" ||
-      key === "authorization" ||
-      key === "claimsNotifications" ||
-      key === "claimsReserved" ||
-      key === "claimsPayments"
+      key === "underwriting" ||
+      key === "claims" ||
+      key === "reinsurance"
     ) {
       fetchRisksIfNeeded();
     }
-    setOpenSubmenus((prev) => ({ ...prev, [key]: !prev[key] }));
+    setOpenDropdown(openDropdown === key ? null : key);
   };
 
-  // Render sub-items with proper indentation
-  const renderSubItems = (subItems: any[], parentKey: string) => {
-    const isLoading =
-      (parentKey === "quotations" ||
-        parentKey === "pendingQuotations" ||
-        parentKey === "policyAdmin" ||
-        parentKey === "renewals" ||
-        parentKey === "endorsements" ||
-        parentKey === "facultativeInwards" ||
-        parentKey === "facultativeOutwards" ||
-        parentKey === "authorization" ||
-        parentKey === "claimsNotifications" ||
-        parentKey === "claimsReserved" ||
-        parentKey === "claimsPayments") &&
-      (!risks || risks.length === 0) &&
-      openSubmenus[parentKey];
+  // Render dropdown items for mobile
+  const renderDropdownItems = (key: string) => {
+    const data = dropdownItems[key];
+    if (!data) return null;
 
     return (
-      <div className="ml-6 mt-1 space-y-1 border-l-2 border-gray-200 pl-3">
-        {isLoading ? (
-          <div className="px-3 py-2 text-sm text-gray-500 animate-pulse">
-            Loading risks...
+      <div className="ml-6 border-l-2 border-blue-400/30 pl-3 mt-1 space-y-1">
+        {data.sections.map((section, idx) => (
+          <div key={idx} className="mb-2">
+            <div className="px-4 py-1 text-xs font-semibold text-blue-300/70 uppercase tracking-wider">
+              {section.title}
+            </div>
+            {section.items.map((item, itemIdx) => (
+              <NavLink
+                key={itemIdx}
+                to={item.link}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setOpenDropdown(null);
+                }}
+                className={({ isActive }) =>
+                  `block px-4 py-2 rounded-lg text-sm transition-all duration-200 ${
+                    isActive
+                      ? "text-blue-300 bg-blue-500/20 font-medium"
+                      : "text-white/60 hover:text-white hover:bg-white/5"
+                  }`
+                }
+              >
+                {item.title}
+              </NavLink>
+            ))}
           </div>
-        ) : (
-          subItems.map((subItem, idx) => (
+        ))}
+        {data.extraLinks &&
+          data.extraLinks.map((link, idx) => (
             <NavLink
-              key={idx}
-              to={subItem.link}
-              onClick={() => setMenuOpen(false)}
+              key={`extra-${idx}`}
+              to={link.link}
+              onClick={() => {
+                setMenuOpen(false);
+                setOpenDropdown(null);
+              }}
               className={({ isActive }) =>
-                `block px-3 py-2 text-sm rounded-lg transition-all ${
+                `block px-4 py-2 rounded-lg text-sm transition-all duration-200 ${
                   isActive
-                    ? "bg-secondary/10 text-secondary font-medium"
-                    : "text-gray-600 hover:bg-gray-100"
+                    ? "text-blue-300 bg-blue-500/20 font-medium"
+                    : "text-white/60 hover:text-white hover:bg-white/5"
                 }`
               }
             >
-              {subItem.title}
+              {link.title}
             </NavLink>
-          ))
-        )}
+          ))}
       </div>
     );
   };
 
   return (
-    <>
-      <header
-        className="bg-white border-b border-gray-200 px-5 flex items-center justify-between h-16 shadow ml-auto"
-        style={{ backgroundColor: "rgb(255, 206, 187)" }}
-      >
-        {/* Logo Section */}
-        <div className="flex items-center">
-          <span className="font-extrabold text-2xl tracking-wide hidden sm:block ml-2 bg-gradient-to-r from-gray-800 to-gray-700 bg-clip-text text-transparent">
-            GIBS <span className="text-secondary">NON-LIFE</span>
-          </span>
-          <span className="font-extrabold text-xl sm:hidden ml-2 text-gray-800">
-            GIBS
-          </span>
-        </div>
+    <header className="bg-gradient-to-r from-blue-900 to-blue-700 border-b border-white/10 px-5 flex items-center justify-between h-16 shadow w-full relative">
+      {/* Logo Section */}
+      <NavLink to="/dashboard" className="flex items-center gap-3 no-underline">
+        <span className="text-white font-bold text-xl tracking-wider cursor-pointer hover:text-gray-300 transition-colors">
+          GIBS NON-LIFE TECHNICAL
+        </span>
+      </NavLink>
 
-        {/* Desktop Navigation */}
-        <nav className="hidden xl:flex items-center gap-1">
+      {/* Desktop Navigation */}
+      <nav className="hidden xl:flex items-center gap-1 flex-1">
+        <div className="flex items-center gap-1 ml-auto">
           {navItems
             .filter((item) => item.show)
             .map((item, index) =>
               item.external ? (
-                // External link — opens in new tab
                 <a
                   key={index}
                   href={item.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-2 bg-transparent border-none text-gray-600 text-sm font-medium cursor-pointer transition-all duration-200 ease-in-out border-b-2 border-transparent hover:text-gray-900 hover:bg-white/30 rounded-t-lg"
+                  className="relative flex items-center gap-2 px-4 py-2 rounded-lg text-white/80 text-sm font-medium transition-all duration-200 hover:bg-white/10 hover:text-white"
                 >
-                  <span className="flex items-center gap-2">
-                    <span>{item.icon}</span>
-                    <span>{item.title}</span>
-                  </span>
+                  <item.icon size={18} />
+                  <span>{item.title}</span>
                 </a>
               ) : (
                 <NavLink
                   key={index}
                   to={item.link}
                   className={({ isActive }) =>
-                    `px-4 py-2 bg-transparent border-none text-gray-600 text-sm font-medium cursor-pointer transition-all duration-200 ease-in-out border-b-2 border-transparent hover:text-gray-900 hover:bg-white/30 rounded-t-lg ${
-                      isActive
-                        ? "text-secondary border-b-secondary font-semibold bg-white/20"
-                        : ""
+                    `relative flex items-center gap-2 px-4 py-2 rounded-lg text-white/80 text-sm font-medium transition-all duration-200 hover:bg-white/10 hover:text-white ${
+                      isActive ? "bg-blue-500/20 text-blue-300" : ""
                     }`
                   }
                 >
-                  <span className="flex items-center gap-2">
-                    <span>{item.icon}</span>
-                    <span>{item.title}</span>
-                  </span>
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-blue-400 rounded-r-full" />
+                      )}
+                      <item.icon size={18} />
+                      <span>{item.title}</span>
+                    </>
+                  )}
                 </NavLink>
               ),
             )}
 
           {/* User Info & Logout */}
-          <div className="flex items-center gap-2 ml-4 pl-4 border-l border-gray-300">
+          <div className="flex items-center gap-2 ml-4 pl-4 border-l border-white/20">
             {user && (
-              <div className="flex items-center gap-2 text-sm text-gray-600">
+              <div className="flex items-center gap-2 text-sm text-white/80">
                 <User size={16} />
                 <span className="max-w-[100px] truncate">
                   {user?.name || user?.email || "User"}
@@ -529,421 +496,269 @@ const Header: React.FC = () => {
               onClick={handleLogout}
               variant="destructive"
               size="sm"
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white border-none"
             >
               <LogOut size={16} />
               <span className="hidden lg:inline">Logout</span>
             </Button>
           </div>
-        </nav>
+        </div>
+      </nav>
 
-        {/* Mobile Menu Button */}
-        <button
-          className="block xl:hidden w-fit p-2 text-gray-700 hover:text-gray-900 transition-colors"
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Toggle menu"
-        >
-          {menuOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
+      {/* Mobile Menu Button */}
+      <button
+        className="block xl:hidden w-fit p-2 text-white hover:text-blue-200 transition-colors"
+        onClick={() => setMenuOpen(!menuOpen)}
+        aria-label="Toggle menu"
+      >
+        {menuOpen ? <X size={24} /> : <Menu size={24} />}
+      </button>
 
-        {/* Mobile Sidebar */}
+      {/* Mobile Sidebar with Animated Blue Background */}
+      <div
+        id="mobile-sidebar"
+        className={`fixed top-0 right-0 h-full w-80 shadow-2xl transform transition-transform duration-300 ease-in-out z-50 overflow-y-auto ${
+          menuOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+        style={{
+          background:
+            "linear-gradient(180deg, #1a3a5c 0%, #0d1f3c 50%, #1a3a5c 100%)",
+        }}
+      >
+        {/* Animated Rotating Gradient Background */}
         <div
-          className={`fixed top-0 right-0 h-full w-80 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out z-50 overflow-y-auto ${
-            menuOpen ? "translate-x-0" : "translate-x-full"
-          }`}
-        >
-          {/* Mobile Sidebar Header */}
-          <div
-            className="sticky top-0 flex justify-between items-center p-5 border-b z-10"
-            style={{ backgroundColor: "rgb(255, 206, 187)" }}
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: `conic-gradient(from ${time}deg at 50% 50%, 
+              #1a3a5c, #2563eb, #3b82f6, #60a5fa, #93c5fd, #3b82f6, #1a3a5c)`,
+            opacity: 0.3,
+            filter: "blur(60px)",
+            transform: "scale(1.5)",
+          }}
+        />
+
+        {/* Floating Blue Orbs */}
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            width: "300px",
+            height: "300px",
+            background:
+              "radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, transparent 70%)",
+            borderRadius: "50%",
+            filter: "blur(40px)",
+            left: `${30 + Math.sin(time * 0.02) * 20}%`,
+            top: `${20 + Math.cos(time * 0.015) * 30}%`,
+            animation: "float 8s ease-in-out infinite",
+          }}
+        />
+
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            width: "200px",
+            height: "200px",
+            background:
+              "radial-gradient(circle, rgba(96, 165, 250, 0.15) 0%, transparent 70%)",
+            borderRadius: "50%",
+            filter: "blur(30px)",
+            right: `${10 + Math.cos(time * 0.025) * 25}%`,
+            bottom: `${15 + Math.sin(time * 0.018) * 35}%`,
+            animation: "float 6s ease-in-out infinite reverse",
+          }}
+        />
+
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            width: "150px",
+            height: "150px",
+            background:
+              "radial-gradient(circle, rgba(147, 197, 253, 0.12) 0%, transparent 70%)",
+            borderRadius: "50%",
+            filter: "blur(25px)",
+            left: `${10 + Math.sin(time * 0.03) * 30}%`,
+            top: `${60 + Math.cos(time * 0.02) * 25}%`,
+            animation: "float 7s ease-in-out infinite",
+          }}
+        />
+
+        {/* Mouse Following Blue Light */}
+        <div
+          className="absolute pointer-events-none transition-all duration-300"
+          style={{
+            width: "350px",
+            height: "350px",
+            background: `radial-gradient(circle at ${mousePosition.x}% ${mousePosition.y}%, rgba(59, 130, 246, 0.15) 0%, transparent 60%)`,
+            filter: "blur(50px)",
+            left: "50%",
+            top: "50%",
+            transform: "translate(-50%, -50%)",
+            opacity: 0.8,
+          }}
+        />
+
+        {/* Shimmer Scan Line */}
+        <div
+          className="absolute inset-0 pointer-events-none overflow-hidden"
+          style={{
+            background: `linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.05) ${
+              45 + Math.sin(time * 0.03) * 15
+            }%, transparent 100%)`,
+            transform: `skewX(-15deg) translateX(${-100 + (time % 200)}%)`,
+            transition: "transform 0.05s linear",
+          }}
+        />
+
+        {/* Mobile Sidebar Header */}
+        <div className="sticky top-0 z-10 flex justify-between items-center p-5 border-b border-white/10 bg-black/20 backdrop-blur-sm">
+          <div className="flex items-center gap-3">
+            <span className="font-extrabold text-lg text-white tracking-wider ring-2 ring-white/30 px-4 py-2 rounded-lg">
+              GIBS NON-LIFE <span className="text-blue-400">TECHNICAL</span>
+            </span>
+          </div>
+          <button
+            onClick={() => setMenuOpen(false)}
+            className="p-1 hover:bg-white/10 rounded-full transition-colors text-white"
+            aria-label="Close menu"
           >
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-xl text-gray-800">
-                GIBS <span className="text-secondary">NON-LIFE</span>
-              </span>
-            </div>
-            <button
-              onClick={() => setMenuOpen(false)}
-              className="p-1 hover:bg-black/5 rounded-full transition-colors"
-              aria-label="Close menu"
-            >
-              <X size={20} />
-            </button>
-          </div>
-
-          {/* User Info in Mobile */}
-          {user && (
-            <div className="p-4 bg-gradient-to-r from-gray-50 to-white border-b">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-secondary/20 rounded-full flex items-center justify-center">
-                  <User size={20} className="text-secondary" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-gray-800">
-                    {user?.name || "User"}
-                  </p>
-                  <p className="text-xs text-gray-500 truncate">
-                    {user?.email || ""}
-                  </p>
-                  {isAdmin && (
-                    <span className="inline-flex items-center gap-1 text-xs bg-secondary/10 text-secondary px-2 py-0.5 rounded-full mt-1">
-                      <Shield size={12} />
-                      Admin
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Mobile Navigation Links */}
-          <nav className="flex flex-col p-4 space-y-2">
-            {/* CSU Dropdown */}
-            <div className="border-b border-gray-200 pb-2">
-              <button
-                onClick={() => setCsuOpen(!csuOpen)}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-gray-700 hover:bg-gray-100 transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-xl">👥</span>
-                  <span className="font-medium">CSU</span>
-                </div>
-                {csuOpen ? (
-                  <ChevronDown size={20} />
-                ) : (
-                  <ChevronRight size={20} />
-                )}
-              </button>
-
-              {csuOpen && (
-                <div className="mt-2 ml-4 space-y-1">
-                  {csuItems.map((item, idx) => (
-                    <NavLink
-                      key={idx}
-                      to={item.link}
-                      onClick={() => setMenuOpen(false)}
-                      className={({ isActive }) =>
-                        `flex items-center gap-3 px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-all ${
-                          isActive ? "bg-secondary/10 text-secondary" : ""
-                        }`
-                      }
-                    >
-                      <span>{item.icon}</span>
-                      <span>{item.title}</span>
-                    </NavLink>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Quotations Dropdown */}
-            <div className="border-b border-gray-200 pb-2">
-              <button
-                onClick={() => setQuotationsOpen(!quotationsOpen)}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-gray-700 hover:bg-gray-100 transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-xl">📄</span>
-                  <span className="font-medium">Quotations</span>
-                </div>
-                {quotationsOpen ? (
-                  <ChevronDown size={20} />
-                ) : (
-                  <ChevronRight size={20} />
-                )}
-              </button>
-
-              {quotationsOpen && (
-                <div className="mt-2 ml-4 space-y-1">
-                  {/* Quotations section */}
-                  <button
-                    onClick={() => toggleSubmenu("quotations")}
-                    className="w-full flex items-center justify-between px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span>📋</span>
-                      <span className="font-medium">Quotations</span>
-                    </div>
-                    {openSubmenus.quotations ? (
-                      <ChevronDown size={16} />
-                    ) : (
-                      <ChevronRight size={16} />
-                    )}
-                  </button>
-                  {openSubmenus.quotations &&
-                    renderSubItems(quotationsSubItems, "quotations")}
-
-                  {/* Convert to Policy link */}
-                  <NavLink
-                    to="/quotations/convert-to-policy"
-                    onClick={() => setMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-all ${
-                        isActive ? "bg-secondary/10 text-secondary" : ""
-                      }`
-                    }
-                  >
-                    <span>↔️</span>
-                    <span>Convert to Policy</span>
-                  </NavLink>
-                </div>
-              )}
-            </div>
-
-            {/* Underwriting Dropdown */}
-            <div className="border-b border-gray-200 pb-2">
-              <button
-                onClick={() => setUnderwritingOpen(!underwritingOpen)}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-gray-700 hover:bg-gray-100 transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-xl">🔒</span>
-                  <span className="font-medium">Underwriting</span>
-                </div>
-                {underwritingOpen ? (
-                  <ChevronDown size={20} />
-                ) : (
-                  <ChevronRight size={20} />
-                )}
-              </button>
-
-              {underwritingOpen && (
-                <div className="mt-2 ml-4 space-y-1">
-                  {/* Policy Admin */}
-                  <button
-                    onClick={() => toggleSubmenu("policyAdmin")}
-                    className="w-full flex items-center justify-between px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span>🔒</span>
-                      <span className="font-medium">Policy Admin</span>
-                    </div>
-                    {openSubmenus.policyAdmin ? (
-                      <ChevronDown size={16} />
-                    ) : (
-                      <ChevronRight size={16} />
-                    )}
-                  </button>
-                  {openSubmenus.policyAdmin &&
-                    renderSubItems(policyAdminSubItems, "policyAdmin")}
-
-                  {/* Renewals */}
-                  <button
-                    onClick={() => toggleSubmenu("renewals")}
-                    className="w-full flex items-center justify-between px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span>🔄</span>
-                      <span className="font-medium">Policy Renewals</span>
-                    </div>
-                    {openSubmenus.renewals ? (
-                      <ChevronDown size={16} />
-                    ) : (
-                      <ChevronRight size={16} />
-                    )}
-                  </button>
-                  {openSubmenus.renewals &&
-                    renderSubItems(renewalsSubItems, "renewals")}
-
-                  {/* Endorsements */}
-                  <button
-                    onClick={() => toggleSubmenu("endorsements")}
-                    className="w-full flex items-center justify-between px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span>📝</span>
-                      <span className="font-medium">Endorsements</span>
-                    </div>
-                    {openSubmenus.endorsements ? (
-                      <ChevronDown size={16} />
-                    ) : (
-                      <ChevronRight size={16} />
-                    )}
-                  </button>
-                  {openSubmenus.endorsements &&
-                    renderSubItems(endorsementsSubItems, "endorsements")}
-
-                  {/* Convert Quotes link */}
-                  <NavLink
-                    to="/underwritings/convert-quotes"
-                    onClick={() => setMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-all ${
-                        isActive ? "bg-secondary/10 text-secondary" : ""
-                      }`
-                    }
-                  >
-                    <span>↔️</span>
-                    <span>Convert Quotes</span>
-                  </NavLink>
-                </div>
-              )}
-            </div>
-
-            {/* Claims Dropdown */}
-            <div className="border-b border-gray-200 pb-2">
-              <button
-                onClick={() => setClaimsOpen(!claimsOpen)}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-gray-700 hover:bg-gray-100 transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-xl">⚖️</span>
-                  <span className="font-medium">Claims</span>
-                </div>
-                {claimsOpen ? (
-                  <ChevronDown size={20} />
-                ) : (
-                  <ChevronRight size={20} />
-                )}
-              </button>
-
-              {claimsOpen && (
-                <div className="mt-2 ml-4 space-y-1">
-                  {claimsItems.map((item, idx) => (
-                    <div key={idx}>
-                      <button
-                        onClick={() => toggleSubmenu(item.dropdownKey)}
-                        className="w-full flex items-center justify-between px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span>{item.icon}</span>
-                          <span className="font-medium">{item.title}</span>
-                        </div>
-                        {openSubmenus[item.dropdownKey] ? (
-                          <ChevronDown size={16} />
-                        ) : (
-                          <ChevronRight size={16} />
-                        )}
-                      </button>
-                      {openSubmenus[item.dropdownKey] &&
-                        renderSubItems(item.subItems, item.dropdownKey)}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Reinsurance Dropdown */}
-            <div className="border-b border-gray-200 pb-2">
-              <button
-                onClick={() => setReinsuranceOpen(!reinsuranceOpen)}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-gray-700 hover:bg-gray-100 transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-xl">🔄</span>
-                  <span className="font-medium">Reinsurance</span>
-                </div>
-                {reinsuranceOpen ? (
-                  <ChevronDown size={20} />
-                ) : (
-                  <ChevronRight size={20} />
-                )}
-              </button>
-
-              {reinsuranceOpen && (
-                <div className="mt-2 ml-4 space-y-1">
-                  {reinsuranceItems.map((item, idx) => (
-                    <div key={idx}>
-                      {!item.hasDropdown ? (
-                        <NavLink
-                          to={item.link}
-                          onClick={() => setMenuOpen(false)}
-                          className={({ isActive }) =>
-                            `flex items-center gap-3 px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-all ${
-                              isActive ? "bg-secondary/10 text-secondary" : ""
-                            }`
-                          }
-                        >
-                          <span>{item.icon}</span>
-                          <span>{item.title}</span>
-                        </NavLink>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => toggleSubmenu(item.dropdownKey)}
-                            className="w-full flex items-center justify-between px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all"
-                          >
-                            <div className="flex items-center gap-3">
-                              <span>{item.icon}</span>
-                              <span className="font-medium">{item.title}</span>
-                            </div>
-                            {openSubmenus[item.dropdownKey] ? (
-                              <ChevronDown size={16} />
-                            ) : (
-                              <ChevronRight size={16} />
-                            )}
-                          </button>
-                          {openSubmenus[item.dropdownKey] &&
-                            renderSubItems(item.subItems, item.dropdownKey)}
-                        </>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Security Link (Visible to all) */}
-            <div className="border-b border-gray-200 pb-2">
-              <NavLink
-                to="/security"
-                onClick={() => setMenuOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-gray-100 transition-all ${
-                    isActive ? "bg-secondary/10 text-secondary" : ""
-                  }`
-                }
-              >
-                <span className="text-xl">🛡️</span>
-                <span className="font-medium">Security</span>
-              </NavLink>
-            </div>
-
-            {/* Admin Links */}
-            {isAdmin && (
-              <div className="border-b border-gray-200 pb-2 flex flex-col gap-1">
-                <NavLink
-                  to="/admin"
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-gray-100 transition-all ${
-                      isActive ? "bg-secondary/10 text-secondary" : ""
-                    }`
-                  }
-                >
-                  <span className="text-xl">⚙️</span>
-                  <span className="font-medium">Admin</span>
-                </NavLink>
-              </div>
-            )}
-
-            {/* Mobile Logout Button */}
-            <div className="border-t border-gray-200 mt-4 pt-4">
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-4 py-3 text-red-600 hover:bg-red-50 rounded-xl transition-colors"
-              >
-                <LogOut size={20} />
-                <span>Logout</span>
-              </button>
-            </div>
-          </nav>
-
-          {/* Mobile Footer */}
-          <div className="p-4 text-xs text-gray-400 border-t mt-4">
-            <p>© 2024 GIBS NON-LIFE</p>
-          </div>
+            <X size={20} />
+          </button>
         </div>
 
-        {/* Overlay */}
-        {menuOpen && (
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 xl:hidden"
-            onClick={() => setMenuOpen(false)}
-          />
+        {/* User Info in Mobile */}
+        {user && (
+          <div className="relative z-10 p-4 border-b border-white/10 bg-black/10">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-blue-500/20 rounded-full flex items-center justify-center">
+                <User size={20} className="text-blue-300" />
+              </div>
+              <div className="flex-1">
+                <p className="font-medium text-white">{user?.name || "User"}</p>
+                <p className="text-xs text-white/50 truncate">
+                  {user?.email || ""}
+                </p>
+                {isAdmin && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded-full mt-1">
+                    <Shield size={12} />
+                    Admin
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
         )}
-      </header>
-    </>
+
+        {/* Mobile Navigation Links */}
+        <nav className="relative z-10 flex flex-col p-4 space-y-1 overflow-y-auto h-[calc(100vh-80px)] scrollbar-hide">
+          {navItems
+            .filter((item) => item.show)
+            .map((item, index) => (
+              <div key={index} className="mb-1">
+                {item.hasDropdown ? (
+                  <div className="mb-1">
+                    <button
+                      onClick={() => toggleDropdown(item.dropdownKey)}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl transition-all duration-200 ${
+                        openDropdown === item.dropdownKey
+                          ? "bg-blue-500/20 text-blue-300"
+                          : "text-white/80 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <item.icon size={18} className="flex-shrink-0" />
+                        <span className="text-sm font-medium">{item.title}</span>
+                      </div>
+                      <ChevronDown
+                        size={18}
+                        className={`transition-transform duration-300 ${
+                          openDropdown === item.dropdownKey ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+
+                    {openDropdown === item.dropdownKey &&
+                      renderDropdownItems(item.dropdownKey)}
+                  </div>
+                ) : item.external ? (
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-all duration-200"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <item.icon size={18} className="flex-shrink-0" />
+                    <span className="text-sm">{item.title}</span>
+                  </a>
+                ) : (
+                  <NavLink
+                    to={item.link}
+                    onClick={() => setMenuOpen(false)}
+                    className={({ isActive }) =>
+                      `relative flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 ${
+                        isActive
+                          ? "bg-blue-500/20 text-blue-300 font-medium"
+                          : "text-white/80 hover:text-white hover:bg-white/10"
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {isActive && (
+                          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-blue-400 rounded-r-full" />
+                        )}
+                        <item.icon size={18} className="flex-shrink-0" />
+                        <span className="text-sm">{item.title}</span>
+                      </>
+                    )}
+                  </NavLink>
+                )}
+              </div>
+            ))}
+
+          {/* Mobile Logout Button */}
+          <div className="border-t border-white/10 mt-4 pt-4">
+            <button
+              onClick={handleLogout}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 text-red-400 hover:bg-red-500/20 rounded-xl transition-all duration-200 font-medium hover:text-red-300"
+            >
+              <LogOut size={18} />
+              <span>Logout</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      {/* Overlay to close menu when clicking outside */}
+      {menuOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 xl:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
+      {/* CSS Animations */}
+      <style>{`
+        @keyframes float {
+          0%,
+          100% {
+            transform: translateY(0px) scale(1);
+          }
+          50% {
+            transform: translateY(-20px) scale(1.05);
+          }
+        }
+
+        .scrollbar-hide::-webkit-scrollbar {
+          display: none;
+        }
+        .scrollbar-hide {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      `}</style>
+    </header>
   );
 };
 
